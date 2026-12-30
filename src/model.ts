@@ -2,10 +2,41 @@ import { Matrix, solve } from 'ml-matrix'
 import { activities, recommend, type Activity, type CheckIn, type Day, type Feedback } from './engine.ts'
 
 export type Mode = 'demo' | 'personal'
-export type Entry = Day & { source: '演示' | '手动'; recorded: string }
+type Origin = { source: '演示' | '手动' | '导入'; recorded: string }
+export type Entry = Day & Origin & { origins?: Partial<Record<'rhr' | 'sleep' | 'steps', Origin>> }
+
+// Store exceptions only. An unchanged value keeps its original timestamp and source
+// even if the other readings for that day are imported or edited repeatedly.
+export function keepOrigins(next: Entry, previous?: Entry): Entry {
+  if (!previous) return next
+  const origins: Entry['origins'] = {}
+  for (const key of ['rhr', 'sleep', 'steps'] as const) {
+    if (next[key] == null || next[key] !== previous[key]) continue
+    const { source, recorded } = previous.origins?.[key] ?? previous
+    if (next.source !== source || next.recorded !== recorded) origins[key] = { source, recorded }
+  }
+  return Object.keys(origins).length ? { ...next, origins } : next
+}
+export type HealthInfo = {
+  birthDate?: string
+  sex?: '男' | '女' | '其他'
+  height?: number
+  weight?: number
+  measuredOn?: string
+  bloodType?: 'A' | 'B' | 'AB' | 'O' | '未知'
+  conditions?: string
+  allergies?: string
+  medications?: string
+  contactName?: string
+  contactPhone?: string
+  stepGoal?: number
+  sleepGoal?: number
+  interests?: string[]
+}
 export type MoodEntry = CheckIn & { day: string; time: string; note: string; demo?: boolean }
 export type Response = Feedback & { time: string; context?: CheckIn }
 export type Profile = {
+  health?: HealthInfo
   name: string
   days: Entry[]
   moods: MoodEntry[]
@@ -32,7 +63,6 @@ export const stamp = (time: string) =>
     hour12: false,
   })
 export const now = () => new Date().toISOString()
-export const storeKey = (mode: Mode) => 'zhiwei.v1.' + mode
 export function blank(mode: Mode): Profile {
   const demo = mode === 'demo'
   const rhr = [69, 71, 70, 73, 70, 72, 70, 70, 64, 67, 66, 70, 68, 71, 68]
@@ -60,15 +90,6 @@ export function blank(mode: Mode): Profile {
     personalize: true,
   }
 }
-export function load(mode: Mode): Profile {
-  try {
-    const raw = localStorage.getItem(storeKey(mode))
-    if (raw) return JSON.parse(raw)
-  } catch {
-    /* Local access can be disabled by the browser. */
-  }
-  return blank(mode)
-}
 export const scale = {
   mood: ['很低落', '有点闷', '一般', '不错', '很开心'],
   energy: ['很累', '偏低', '一般', '充足', '很充沛'],
@@ -92,8 +113,20 @@ function features(a: Activity, c: CheckIn) {
     ...same.map((v) => (v * (c.mood - 3)) / 2),
   ]
 }
-export function ranked(c: CheckIn | undefined, history: Response[], minutes = Infinity) {
+export function ranked(
+  c: CheckIn | undefined,
+  history: Response[],
+  minutes = Infinity,
+  interests: string[] = [],
+) {
   const options = recommend(c, history, minutes)
+  for (const a of options) {
+    if (interests.includes(a.category)) {
+      a.score += 2.5
+      if (!a.reason.startsWith('你之前')) a.reason = '符合你在健康档案中选择的' + a.category + '兴趣'
+    }
+  }
+  options.sort((a, b) => b.score - a.score)
   const rows = history
     .filter((h) => h.context && activities.some((a) => a.id === h.activityId))
     .slice(-60)

@@ -1,0 +1,269 @@
+import { useMemo, useRef, useState } from 'react'
+import { Check, Download, FileCheck2, FileUp, RotateCcw } from 'lucide-react'
+import { Dialog } from './Dialog'
+import { dateKey, type Profile } from './model'
+import {
+  dailyCSV,
+  maxBytes,
+  parseBackup,
+  parseCSV,
+  planCSV,
+  type ConflictRule,
+  type CSVData,
+} from './importer'
+import './import.css'
+
+function downloadCSV(text: string, name: string) {
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }))
+  link.download = name
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 1500)
+}
+
+export function exportCSV(profile: Profile) {
+  downloadCSV(dailyCSV(profile.days), '知微守护-身体数据-' + dateKey() + '.csv')
+}
+
+type Props = {
+  profile: Profile
+  close: () => void
+  save: (p: Profile, message: string) => void
+}
+type Parsed =
+  { name: string; csv: CSVData; backup?: never } | { name: string; csv?: never; backup: Profile }
+
+export default function ImportData({ profile, close, save }: Props) {
+  const input = useRef<HTMLInputElement>(null)
+  const [file, setFile] = useState<Parsed>()
+  const [reading, setReading] = useState(false)
+  const [error, setError] = useState('')
+  const [replace, setReplace] = useState(false)
+  const [rule, setRule] = useState<ConflictRule>('skip')
+  const plan = useMemo(
+    () => (file?.csv ? planCSV(profile.days, file.csv, rule) : null),
+    [file, profile, rule],
+  )
+  const backup = file?.backup
+
+  async function preview(selected: File) {
+    setReading(true)
+    setFile(undefined)
+    setError('')
+    setRule('skip')
+    setReplace(false)
+    try {
+      const name = selected.name
+      if (!/\.(json|csv)$/i.test(name)) throw new Error('请使用 .csv 或 .json 文件。')
+      // Legacy JSON exports were pretty printed. Validate the compact payload separately.
+      const max = /\.json$/i.test(name) ? maxBytes * 2 : maxBytes
+      if (selected.size > max)
+        throw new Error('文件超过 ' + max / 1024 / 1024 + ' MiB，请缩小文件后重试。')
+      if (!selected.size) throw new Error('文件为空，请重新选择。')
+      const buffer = await selected.arrayBuffer()
+      let text: string
+      try {
+        text = new TextDecoder('utf-8', { fatal: true }).decode(buffer)
+      } catch {
+        throw new Error('请将文件另存为 UTF-8 编码后重试。')
+      }
+      setFile(
+        /\.json$/i.test(name) ? { name, backup: parseBackup(text) } : { name, csv: parseCSV(text) },
+      )
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '文件无法读取，请重新选择。')
+    } finally {
+      setReading(false)
+    }
+  }
+
+  return (
+    <Dialog title="导入数据" close={close}>
+      <div className="importBox">
+        <input
+          type="file"
+          ref={input}
+          accept=".csv,.json"
+          hidden
+          aria-label="选择数据文件"
+          onChange={(event) => {
+            const selected = event.currentTarget.files?.[0]
+            event.currentTarget.value = ''
+            if (selected) void preview(selected)
+          }}
+        />
+        {!file && (
+          <>
+            <p className="hint">
+              用 CSV 补充身体记录，或用知微守护的个人 JSON 备份恢复完整档案。确认前不会写入数据。
+            </p>
+            <button className="importSelect" onClick={() => input.current?.click()} disabled={reading}>
+              <FileUp size={28} />
+              {reading ? '正在读取…' : '选择文件'}
+              <small>UTF-8 · CSV 最大 4 MiB · JSON 最大 8 MiB</small>
+            </button>
+            {error && <p role="alert">{error}</p>}
+            <div className="bar importTemplate">
+              <b>身体数据模板</b>
+              <button className="row" onClick={() => downloadCSV(dailyCSV([]), '知微守护-导入模板.csv')}>
+                <Download size={16} />
+                下载 CSV 模板
+              </button>
+            </div>
+            <div className="importSample">
+              <span>日期,静息心率,睡眠时长,步数</span>
+              <span>2025-01-15,68,07:30,6284</span>
+            </div>
+            <p className="hint">
+              每行填写一天。日期必填，其他列至少填一项。睡眠可填 07:30 或 7.5，按分钟记录。缺失值请留空。
+            </p>
+          </>
+        )}
+        {file && (
+          <div className="importFilename">
+            <FileCheck2 size={20} />
+            <span>{file.name}</span>
+            <button onClick={() => input.current?.click()}>重选文件</button>
+          </div>
+        )}
+        {plan && file?.csv && (
+          <>
+            <div className="importStats" aria-live="polite">
+              <span>
+                新增 <b>{plan.added}</b>
+              </span>
+              <span>
+                更新 <b>{plan.updated}</b>
+              </span>
+              <span>
+                跳过 <b>{plan.skipped}</b>
+              </span>
+            </div>
+            {file.csv.duplicates > 0 && (
+              <p className="hint">文件内已合并 {file.csv.duplicates} 行同日记录。</p>
+            )}
+            {plan.overlap > 0 && (
+              <fieldset className="importRules">
+                <legend>已有 {plan.overlap} 天记录，如何处理？</legend>
+                <label>
+                  <input
+                    type="radio"
+                    name="merge"
+                    checked={rule === 'skip'}
+                    onChange={() => setRule('skip')}
+                  />
+                  跳过已有日期，保留原记录
+                </label>
+                <label>
+                  <input
+                    type="radio"
+                    name="merge"
+                    checked={rule === 'merge'}
+                    onChange={() => setRule('merge')}
+                  />
+                  以文件中的非空值更新，空白项保留原值
+                </label>
+              </fieldset>
+            )}
+            <div className="importPreview">
+              <table>
+                <thead>
+                  <tr>
+                    <th>日期</th>
+                    <th>心率</th>
+                    <th>睡眠</th>
+                    <th>步数</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {plan.actions.slice(0, 30).map(({ entry, action }) => {
+                    const min = entry.sleep == null ? null : Math.round(entry.sleep * 60)
+                    return (
+                      <tr key={entry.date}>
+                        <td>{entry.date}</td>
+                        <td>{entry.rhr ?? '—'}</td>
+                        <td>
+                          {min == null
+                            ? '—'
+                            : Math.floor(min / 60) + ':' + String(min % 60).padStart(2, '0')}
+                        </td>
+                        <td>{entry.steps ?? '—'}</td>
+                        <td>{action}</td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+            {plan.actions.length > 30 && (
+              <p className="hint">预览前 30 天，确认后处理全部 {plan.actions.length} 天。</p>
+            )}
+            {plan.tooMany ? (
+              <p role="alert">导入后将超过 10,000 天，请缩小日期范围后重试。</p>
+            ) : (
+              plan.added + plan.updated === 0 && (
+                <p role="status" className="hint">
+                  当前选项不会改变已有数据。
+                </p>
+              )
+            )}
+            <button
+              className="primary full"
+              disabled={plan.tooMany || plan.added + plan.updated === 0}
+              onClick={() =>
+                save(
+                  { ...profile, days: plan.days },
+                  '已导入 ' + (plan.added + plan.updated) + ' 天身体数据',
+                )
+              }
+            >
+              <Check />
+              确认导入
+            </button>
+          </>
+        )}
+        {backup && (
+          <>
+            <h3>恢复「{backup.name}」的个人档案</h3>
+            <div className="importPreview">
+              <table>
+                <thead>
+                  <tr>
+                    <th>记录</th>
+                    <th>当前</th>
+                    <th>恢复后</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(['days', 'moods', 'feedback', 'events'] as const).map((key, i) => (
+                    <tr key={key}>
+                      <td>{['身体数据（天）', '感受', '活动反馈', '演练记录'][i]}</td>
+                      <td>{profile[key].length}</td>
+                      <td>{backup[key].length}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="hint">
+              恢复后，当前的健康档案、全部记录和偏好设置将由备份替换。备份缺少的内容也会清除。登录账号和密码保持不变。
+            </p>
+            <label className="importConfirm">
+              <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} />
+              我确认替换当前档案和全部记录
+            </label>
+            <button
+              className="primary full"
+              disabled={!replace}
+              onClick={() => save(backup, '已恢复个人档案')}
+            >
+              <RotateCcw />
+              确认恢复
+            </button>
+          </>
+        )}
+      </div>
+    </Dialog>
+  )
+}

@@ -1,17 +1,15 @@
 import { useState } from 'react'
+import { Check, FileDown, Frown, Laugh, Meh, Smile, Angry, Trash2, FileUp } from 'lucide-react'
 import {
-  Check,
-  Download,
-  Frown,
-  Laugh,
-  Meh,
-  Smile,
-  Angry,
-  Trash2,
-  Watch,
-  NotebookPen,
-} from 'lucide-react'
-import { dateKey, now, scale, type Entry, type Mode, type MoodEntry, type Profile } from './model'
+  dateKey,
+  keepOrigins,
+  now,
+  scale,
+  type Entry,
+  type Mode,
+  type MoodEntry,
+  type Profile,
+} from './model'
 import { Dialog } from './Dialog'
 import { keys, metrics } from './Charts'
 import type { CheckIn } from './engine'
@@ -99,11 +97,11 @@ export function DayForm({
             h = number('hours'),
             m = number('minutes'),
             steps = number('steps')
-          const sleep = h == null && m == null ? null : (h ?? 0) + (m ?? 0) / 60
+          const sleep = h == null && m == null ? null : ((h ?? 0) * 60 + (m ?? 0)) / 60
           if (!date || date < '2000-01-01' || date > dateKey()) return setError('请选择有效的记录日期。')
           if (rhr == null && sleep == null && steps == null) return setError('至少填写一项数据。')
           if (sleep != null && sleep > 24) return setError('睡眠时长不能超过 24 小时。')
-          save({ date, source: '手动', recorded: now(), sleep, rhr, steps })
+          save(keepOrigins({ date, source: '手动', recorded: now(), sleep, rhr, steps }, entry))
         }}
       >
         <label className="field">
@@ -153,41 +151,12 @@ export function DayForm({
           />
         </label>
         <p className="hint">
-          {entry ? '保存将替换这一天的' + entry.source + '数据。' : ''}
+          {entry ? '保存将更新当天记录，未改动的读数保留原来源。' : ''}
           只填写已有的测量值，空白项记为缺失。
         </p>
         {error && <p role="alert">{error}</p>}
         <button className="primary full">保存数据</button>
       </form>
-    </Dialog>
-  )
-}
-export function Modes({
-  mode,
-  switchMode,
-  close,
-}: { mode: Mode; switchMode: (mode: Mode) => void } & Close) {
-  return (
-    <Dialog title="选择使用模式" close={close}>
-      <p className="hint">两个档案在当前浏览器中独立保存，切换模式会结束正在进行的演练。</p>
-      {(['demo', 'personal'] as const).map((item, i) => (
-        <button
-          key={item}
-          className="modeOption"
-          aria-pressed={mode === item}
-          onClick={() => switchMode(item)}
-        >
-          {i ? <NotebookPen /> : <Watch />}
-          <span>
-            <b>{i ? '个人模式' : '演示模式'}</b>
-            <small>
-              {i ? '从空白档案开始，手动记录自己的数据。' : '体验 15 天模拟数据和一条示例感受。'}
-            </small>
-          </span>
-          {mode === item && <Check />}
-        </button>
-      ))}
-      <p className="hint">暂未连接穿戴设备。两种模式下的安全守护均为本地模拟，不会联系他人。</p>
     </Dialog>
   )
 }
@@ -197,19 +166,19 @@ export function Settings({
   close,
   save,
   reset,
-}: { mode: Mode; profile: Profile; save: (v: Partial<Profile>) => void; reset: () => void } & Close) {
+  open,
+  login,
+}: {
+  mode: Mode
+  profile: Profile
+  save: (v: Partial<Profile>) => void
+  reset: () => void
+  open: (v: 'import' | 'backup') => void
+  login: () => void
+} & Close) {
   const [name, setName] = useState(profile.name)
   const [auto, setAuto] = useState(profile.auto)
   const [personalize, setPersonalize] = useState(profile.personalize)
-  function download() {
-    const link = document.createElement('a')
-    link.href = URL.createObjectURL(
-      new Blob([JSON.stringify({ mode, ...profile }, null, 2)], { type: 'application/json' }),
-    )
-    link.download = '知微守护-' + mode + '-' + dateKey() + '.json'
-    link.click()
-    setTimeout(() => URL.revokeObjectURL(link.href), 1500)
-  }
   return (
     <Dialog title="偏好与数据" close={close}>
       <label className="field">
@@ -218,7 +187,7 @@ export function Settings({
       </label>
       <label className="switch">
         <span>
-          个性化推荐<small>用心情、精力和活动反馈调整排序</small>
+          个性化推荐<small>用兴趣、心情、精力和活动反馈调整排序</small>
         </span>
         <input
           type="checkbox"
@@ -239,30 +208,47 @@ export function Settings({
       >
         保存设置
       </button>
-      <h3>本机数据 · {mode === 'demo' ? '演示模式' : '个人模式'}</h3>
-      <p className="hint">
-        记录保存在当前浏览器中。清除浏览器存储可能导致记录丢失。导出文件含个人记录，请妥善保管。
-      </p>
-      <div className="row">
-        <button className="secondary" onClick={download}>
-          <Download />
-          导出记录
-        </button>
-        <button
-          className="secondary danger"
-          onClick={() => {
-            if (
-              confirm(
-                '确定清除当前档案的所有修改和记录？' + (mode === 'demo' ? '将重新生成演示样本。' : ''),
-              )
+      <h3>{mode === 'personal' ? '个人数据' : '演示数据'}</h3>
+      {mode === 'personal' ? (
+        <>
+          <p className="hint">登录档案保存在此电脑的数据库中。完整备份可在另一台电脑恢复。</p>
+          <div className="row two">
+            <button className="secondary" onClick={() => open('import')}>
+              <FileUp />
+              导入数据
+            </button>
+            <button className="secondary" onClick={() => open('backup')}>
+              <FileDown />
+              导出备份
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="hint">
+            演示记录仅存在当前浏览器。登录后可以导入旧版个人记录，演示数据不会带入账户。
+          </p>
+          <button className="secondary full" onClick={login}>
+            登录 / 注册
+          </button>
+        </>
+      )}
+      <button
+        className="deleteAccount row"
+        onClick={() => {
+          if (
+            confirm(
+              mode === 'demo'
+                ? '重新生成演示数据？'
+                : '确定清空此账户的资料、偏好、身体记录和全部反馈？此操作无法撤销，账户仍保留。',
             )
-              reset()
-          }}
-        >
-          <Trash2 />
-          {mode === 'demo' ? '重置演示' : '清空档案'}
-        </button>
-      </div>
+          )
+            reset()
+        }}
+      >
+        <Trash2 size={16} />
+        {mode === 'demo' ? '重置演示' : '清空个人档案'}
+      </button>
     </Dialog>
   )
 }

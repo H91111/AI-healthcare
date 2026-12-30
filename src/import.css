@@ -1,0 +1,153 @@
+.importBox {
+  font-size: 14px;
+}
+.importBox .importSelect {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  font-size: 16px;
+  border-radius: 16px;
+  padding: 23px 8px;
+  width: 100%;
+  background: #f8f6ff;
+  border: 1px dashed #bcacf2;
+  color: var(--main);
+}
+.importBox .importSelect:hover {
+  background: #f2edff;
+}
+.importSelect small {
+  font-size: 13px;
+  font-weight: 400;
+}
+.importTemplate {
+  margin: 22px 0 12px;
+}
+.importTemplate button,
+.importFilename button {
+  color: var(--main);
+  font-weight: 550;
+  gap: 5px;
+}
+.importSample,
+.importFilename,
+.importStats {
+  background: #f6f6fb;
+  border-radius: 12px;
+  padding: 13px 15px;
+}
+.importSample {
+  display: grid;
+  gap: 7px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: #585b71;
+}
+.importFilename,
+.importStats,
+.importConfirm,
+.importRules label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.importFilename {
+  color: #565372;
+}
+.importFilename span {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.importFilename svg,
+.importStats b {
+  color: var(--main);
+}
+.importStats {
+  margin: 15px 0;
+  justify-content: space-around;
+  flex-wrap: wrap;
+  background: #f6f2ff;
+}
+.importStats b {
+  font-size: 18px;
+  margin-left: 4px;
+}
+.importStats span {
+  white-space: nowrap;
+}
+.importRules {
+  border: none;
+  padding: 0;
+  margin: 15px 0;
+}
+.importRules legend {
+  padding: 0;
+  font-weight: 600;
+}
+.importRules label,
+.importConfirm {
+  cursor: pointer;
+  margin-top: 10px;
+  line-height: 1.6;
+}
+.importBox input {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: var(--main);
+}
+.importPreview {
+  max-height: 190px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.importPreview table {
+  width: 100%;
+  border-collapse: collapse;
+  color: #53546d;
+  font-size: 13px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.importPreview th,
+.importPreview td {
+  padding: 9px 5px;
+  text-align: center;
+}
+.importPreview th {
+  position: sticky;
+  top: 0;
+  background: #f6f6fb;
+}
+.importPreview tr + tr {
+  border-top: 1px solid var(--line);
+}
+.importBox p[role='alert'] {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 420px) {
+  .importPreview table {
+    font-size: 12px;
+  }
+  .importPreview th,
+  .importPreview td {
+    padding: 9px 3px;
+  }
+  .importBox .importStats {
+    gap: 5px;
+    padding: 11px 5px;
+  }
+  .importStats b {
+    font-size: 16px;
+    margin-left: 1px;
+  }
+  .importSample {
+    font-size: 12px;
+  }
+}

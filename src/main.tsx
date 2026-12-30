@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   House,
@@ -7,7 +7,7 @@ import {
   ShieldCheck,
   Settings2,
   Settings as Cog,
-  Watch,
+  UserRound,
   ChevronDown,
   CalendarDays,
   ChevronRight,
@@ -17,48 +17,86 @@ import {
   CheckCircle2,
 } from 'lucide-react'
 import { analyze } from './engine'
-import {
-  blank,
-  dateKey,
-  load,
-  now,
-  ranked,
-  storeKey,
-  type Mode,
-  type Profile,
-  type Suggestion,
-} from './model'
+import { blank, dateKey, now, ranked, type Profile, type Suggestion } from './model'
 import { keys, MetricCard, type Key } from './Charts'
 import { Dialog } from './Dialog'
-import { Settings, Feelings, DayForm, Modes } from './Forms'
+import { Settings, Feelings, DayForm } from './Forms'
 import { ActivityFlow, ActivityList } from './Explore'
 import { AnalysisInfo, Records } from './Records'
 import Safety from './Safety'
 import './style.css'
+import {
+  currentSession,
+  announceSession,
+  type Session,
+  makeWriter,
+  RequestError,
+  request,
+} from './session'
+import { SignIn, AccountDialog, BackupDialog, backup } from './Accounts'
+import ImportData from './Import'
+import Health from './Health'
+import './accounts.css'
 
-const pages = ['今日概览', '健康记录', '活动探索', '安全守护']
-const icons = [House, ChartNoAxesColumn, Compass, ShieldCheck]
-const paths = ['today', 'records', 'explore', 'safety']
+const pages = ['今日概览', '健康记录', '活动探索', '安全守护', '我的档案']
+const icons = [House, ChartNoAxesColumn, Compass, ShieldCheck, UserRound]
+const paths = ['today', 'records', 'explore', 'safety', 'profile']
 const pageFromURL = () => Math.max(0, paths.indexOf(location.hash.slice(1)))
-const getMode = (): Mode => {
+function demoData(): Profile {
   try {
-    return localStorage.getItem('zhiwei.mode') === 'personal' ? 'personal' : 'demo'
+    const raw = localStorage.getItem('zhiwei.v2.demo')
+    if (raw) return JSON.parse(raw)
   } catch {
-    return 'demo'
+    /* Browsing without storage still permits viewing the sample. */
   }
+  return blank('demo')
 }
-type Overlay = 'modes' | 'settings' | 'check' | 'manual' | 'analysis' | Suggestion | null
-function App() {
-  const [mode, switchMode] = useState<Mode>(getMode)
-  const [p, setProfile] = useState(() => load(mode))
+type Overlay =
+  'account' | 'import' | 'backup' | 'settings' | 'check' | 'manual' | 'analysis' | Suggestion | null
+type Accepted = (s: Session | null, message: string) => void
+function App({
+  session,
+  accepted,
+  welcome,
+}: {
+  session: Session | null
+  accepted: Accepted
+  welcome: string
+}) {
+  const mode = session ? 'personal' : 'demo'
+  const [p, setProfile] = useState(() => session?.profile ?? demoData())
+  const [write] = useState(() => makeWriter(session, p))
   const [page, setPage] = useState(pageFromURL)
   const [metric, pick] = useState<Key>('rhr')
   const [date, setDate] = useState(dateKey())
   const [today, setToday] = useState(dateKey())
   const [minutes, setMinutes] = useState(10)
   const [overlay, show] = useState<Overlay>(null)
-  const [message, notify] = useState('')
-  const [ephemeral, setEphemeral] = useState(false)
+  const [message, notify] = useState(welcome)
+  const [failure, fail] = useState<{ detail: string; draft?: Profile; stale: boolean } | null>(null)
+  const pending = useRef(0)
+  const [busy, setBusy] = useState(false)
+  // Keep an inactive tab from showing a revoked account after password changes.
+  useEffect(() => {
+    if (!session) return
+    let live = true
+    async function checkUser() {
+      if (document.hidden || pending.current) return
+      try {
+        const data = await request<{ userId: string | null }>('identity')
+        if (live && data.userId !== session!.user.id) location.reload()
+      } catch {
+        // Temporary connection failures are handled on the next save.
+      }
+    }
+    document.addEventListener('visibilitychange', checkUser)
+    const timer = window.setInterval(checkUser, 60000)
+    return () => {
+      live = false
+      document.removeEventListener('visibilitychange', checkUser)
+      clearInterval(timer)
+    }
+  }, [session])
   useEffect(() => {
     const sync = () => {
       setPage(pageFromURL())
@@ -76,13 +114,15 @@ function App() {
     document.title = '知微守护 · ' + pages[page]
   }, [page])
   useEffect(() => {
-    try {
-      localStorage.setItem(storeKey(mode), JSON.stringify(p))
-      localStorage.setItem('zhiwei.mode', mode)
-    } catch {
-      setEphemeral(true)
+    const leaving = (e: BeforeUnloadEvent) => {
+      if (pending.current) {
+        e.preventDefault()
+        e.returnValue = true
+      }
     }
-  }, [p, mode])
+    window.addEventListener('beforeunload', leaving)
+    return () => window.removeEventListener('beforeunload', leaving)
+  }, [])
   useEffect(() => {
     if (!message) return
     const t = setTimeout(() => notify(''), 2600)
@@ -96,23 +136,52 @@ function App() {
     if (page !== n) location.hash = paths[n]
     else window.scrollTo(0, 0)
   }
-  function changeMode(m: Mode) {
-    if (m !== mode) {
-      switchMode(m)
-      setProfile(load(m))
-      setMinutes(10)
-      notify(m === 'demo' ? '已切换到演示模式' : '已切换到个人模式')
-    }
-    close()
-  }
   function edit(day: string) {
     setDate(day)
     show('manual')
   }
-  function update(patch: Partial<Profile>, msg: string) {
-    setProfile((old) => ({ ...old, ...patch }))
-    close()
-    notify(msg)
+  async function persist(change: (v: Profile) => Profile, msg?: string) {
+    let draft: Profile | undefined
+    pending.current++
+    setBusy(true)
+    try {
+      const result = await write((old) => {
+        draft = change(old)
+        return draft
+      })
+      setProfile(result)
+      if (msg) {
+        close()
+        notify(msg)
+      }
+      return true
+    } catch (e) {
+      const err = e as Error
+      if (e instanceof RequestError && (e.status === 401 || e.message.includes('登录账户已更改'))) {
+        accepted(null, '登录状态已变化，请重新登录')
+        return false
+      }
+      fail({
+        detail: session ? err.message : '此浏览器无法保存演示记录，请检查存储设置。',
+        draft,
+        stale: e instanceof RequestError && e.status === 409,
+      })
+      return false
+    } finally {
+      pending.current--
+      if (!pending.current) setBusy(false)
+    }
+  }
+  async function update(patch: Partial<Profile>, msg: string) {
+    return persist((old) => ({ ...old, ...patch }), msg)
+  }
+  function restore(value: Profile, msg: string) {
+    void persist(() => value, msg)
+  }
+  function whileSaving(event: React.SyntheticEvent) {
+    if (!pending.current) return
+    event.preventDefault()
+    event.stopPropagation()
   }
   function remove(key: 'days' | 'moods' | 'feedback', index: number) {
     if (confirm('确认删除这条记录？相关分析和推荐将重新计算。'))
@@ -126,12 +195,13 @@ function App() {
     p.personalize ? state : undefined,
     p.personalize ? p.feedback : [],
     page === 2 ? minutes : Infinity,
+    p.personalize ? p.health?.interests : [],
   )
   const todayLabel = new Date(today + 'T12:00:00')
     .toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' })
     .replace('星期', '　星期')
   return (
-    <>
+    <div className="appRoot" aria-busy={busy} onSubmitCapture={whileSaving} onClickCapture={whileSaving}>
       <header className="topbar">
         <div className="shell bar">
           <button className="brand row" onClick={() => go(0)}>
@@ -170,10 +240,20 @@ function App() {
             })}
           </nav>
           <div className="tools row">
-            <button className="mode row" onClick={() => show('modes')}>
-              {mode === 'demo' ? <Watch /> : <NotebookPen />}
-              {mode === 'demo' ? '演示模式' : '个人模式'}
-              <ChevronDown size={16} />
+            <button
+              disabled={busy}
+              className="mode row"
+              onClick={() => (session ? show('account') : go(4))}
+            >
+              {session ? <NotebookPen /> : <UserRound />}
+              {session ? (
+                <>
+                  <span className="userLabel">{session.user.username}</span>
+                  <ChevronDown size={16} />
+                </>
+              ) : (
+                '登录 / 注册'
+              )}
             </button>
             <button className="iconButton" onClick={() => show('settings')} aria-label="偏好与数据">
               <Cog size={23} />
@@ -182,13 +262,18 @@ function App() {
         </div>
       </header>
       <main className="shell">
-        {ephemeral && <p role="alert">此浏览器无法持久保存记录。离开页面前可在设置中导出。</p>}
+        {session && (
+          <div className="srOnly" role="status">
+            {busy ? '保存中' : ''}
+          </div>
+        )}
         {page === 0 && (
           <>
             <section className="hero">
               <div className="date row">
                 <CalendarDays size={19} />
                 {todayLabel}
+                {!session && <span className="demoTag">演示数据</span>}
               </div>
               <h1>
                 你好，{p.name}
@@ -233,6 +318,18 @@ function App() {
                 />
               ))}
             </div>
+            {session && !p.days.length && (
+              <div className="firstImport bar">
+                <div>
+                  <b>从第一条记录开始</b>
+                  <p>可以手动录入，也可导入 CSV 或恢复旧版个人备份。</p>
+                </div>
+                <button className="secondary" onClick={() => show('import')}>
+                  导入数据
+                  <ChevronRight />
+                </button>
+              </div>
+            )}
             <div className="bar section">
               <h2>{p.personalize ? '为你推荐' : '兴趣活动'}</h2>
               <button
@@ -248,8 +345,8 @@ function App() {
             <ActivityList list={options.slice(0, 3)} select={show} />
             <footer>
               {mode === 'demo'
-                ? '演示档案含模拟数据，可切换至个人模式独立记录。'
-                : '个人记录仅存储在本机浏览器中。'}{' '}
+                ? '当前为演示档案，登录后可使用独立的个人档案。'
+                : '个人记录保存于本机数据库。'}{' '}
               暂未连接穿戴设备。
             </footer>
           </>
@@ -263,6 +360,7 @@ function App() {
             edit={edit}
             feel={() => show('check')}
             remove={remove}
+            ingest={session ? () => show('import') : undefined}
           />
         )}
         {page === 2 && (
@@ -296,26 +394,52 @@ function App() {
             key={mode}
             events={p.events}
             autoEscalate={p.auto}
-            onEvent={(title) =>
-              setProfile((old) => ({
-                ...old,
-                events: [{ title, time: now() }, ...old.events].slice(0, 100),
-              }))
-            }
+            onEvent={(title) => {
+              const time = now()
+              void persist((old) => ({ ...old, events: [{ title, time }, ...old.events].slice(0, 100) }))
+            }}
           />
         )}
+        {page === 4 &&
+          (session ? (
+            <Health profile={p} username={session.user.username} save={update} open={show} />
+          ) : (
+            <SignIn accepted={accepted} />
+          ))}
       </main>
-      {overlay === 'modes' && <Modes mode={mode} switchMode={changeMode} close={close} />}
+      {session && overlay === 'account' && (
+        <AccountDialog session={session} accepted={accepted} close={close} />
+      )}
+      {session && overlay === 'import' && <ImportData profile={p} close={close} save={restore} />}
+      {session && overlay === 'backup' && <BackupDialog profile={p} close={close} />}
+      {failure && (
+        <Dialog title="本次修改未保存" close={() => fail(null)}>
+          <p>{failure.detail}</p>
+          {session && failure.draft && (
+            <button className="secondary full" onClick={() => backup(failure.draft!)}>
+              导出本次修改的副本
+            </button>
+          )}
+          {failure.stale ? (
+            <button className="primary full" onClick={() => location.reload()}>
+              刷新并读取最新档案
+            </button>
+          ) : (
+            <button className="primary full" onClick={() => fail(null)}>
+              知道了
+            </button>
+          )}
+        </Dialog>
+      )}
       {overlay === 'settings' && (
         <Settings
           mode={mode}
           profile={p}
           close={close}
           save={(v) => update(v, '设置已保存')}
-          reset={() => {
-            update(blank(mode), '档案已重置')
-            go(0)
-          }}
+          reset={() => restore(blank(mode), '档案已重置')}
+          open={show}
+          login={() => go(4)}
         />
       )}
       {overlay === 'check' && (
@@ -381,7 +505,56 @@ function App() {
           {message}
         </div>
       )}
-    </>
+    </div>
   )
 }
-createRoot(document.getElementById('root')!).render(<App />)
+function Root() {
+  const [current, setCurrent] = useState<{ session: Session | null; message: string; version: number }>()
+  const [error, setError] = useState('')
+  useEffect(() => {
+    let alive = true
+    const changed = (e: StorageEvent) => {
+      if (e.key === 'zhiwei.sessionChanged') location.reload()
+    }
+    const showPage = (event: PageTransitionEvent) => {
+      if (event.persisted) location.reload()
+    }
+    window.addEventListener('storage', changed)
+    window.addEventListener('pageshow', showPage)
+    if (location.protocol === 'file:')
+      setError('此版本需要本机数据库。请回到解压后的目录，双击「启动知微守护.cmd」。')
+    else
+      currentSession()
+        .then((session) => {
+          if (alive) setCurrent({ session, message: '', version: 0 })
+        })
+        .catch((e) => setError(e.message))
+    return () => {
+      alive = false
+      window.removeEventListener('storage', changed)
+      window.removeEventListener('pageshow', showPage)
+    }
+  }, [])
+  if (!current)
+    return (
+      <main className="shell loader">
+        <h1>知微守护</h1>
+        <p>{error || '正在读取本机档案…'}</p>
+        {error && location.protocol !== 'file:' && (
+          <button className="primary" onClick={() => location.reload()}>
+            重试
+          </button>
+        )}
+      </main>
+    )
+  function accepted(session: Session | null, message: string) {
+    announceSession()
+    if (!session) location.hash = 'today'
+    setCurrent((old) => ({ session, message, version: (old?.version ?? 0) + 1 }))
+    window.scrollTo(0, 0)
+  }
+  return (
+    <App key={current.version} session={current.session} accepted={accepted} welcome={current.message} />
+  )
+}
+createRoot(document.getElementById('root')!).render(<Root />)

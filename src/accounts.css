@@ -1,0 +1,339 @@
+.srOnly {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.topbar nav {
+  gap: clamp(15px, 2.2vw, 34px);
+}
+.topbar .mode {
+  max-width: 152px;
+}
+.userLabel {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.appRoot {
+  display: contents;
+}
+.appRoot[aria-busy='true'] button,
+.appRoot[aria-busy='true'] a {
+  cursor: progress;
+}
+.appRoot[aria-busy='true'] dialog[open] .dialogBody::after,
+.appRoot[aria-busy='true']:not(:has(dialog[open]))::after {
+  content: '正在保存…';
+  position: fixed;
+  bottom: 90px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 10px 16px;
+  background: #29243c;
+  border-radius: 12px;
+  color: white;
+  font-size: 14px;
+  z-index: 90;
+  opacity: 0;
+  animation: showProgress 0.15s 0.45s forwards;
+  pointer-events: none;
+}
+@keyframes showProgress {
+  to {
+    opacity: 1;
+  }
+}
+.access {
+  border: 1px solid var(--line);
+  border-radius: 26px;
+  box-shadow: var(--shade);
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  background: white;
+  overflow: hidden;
+  max-width: 1000px;
+  margin: 42px auto;
+}
+.accessStory {
+  position: relative;
+  isolation: isolate;
+  background: #ebe6fe url('./art/sky.webp') no-repeat 87% bottom;
+  background-size: auto 70%;
+  border-radius: 0 24px 24px 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 48px 40px;
+  gap: 16px;
+  overflow: hidden;
+}
+.accessStory:before {
+  content: '';
+  inset: 0;
+  position: absolute;
+  z-index: -1;
+  background: linear-gradient(180deg, #eeeaff 5%, #ebe6fe 30%, transparent 50%);
+}
+.accessStory h1 {
+  font-size: 32px;
+  color: #27203d;
+}
+.accessStory p,
+.firstImport p {
+  line-height: 1.65;
+  color: #686380;
+  margin-top: 8px;
+}
+.accessStory .row {
+  color: #493972;
+  background: #ffffffeb;
+  border-radius: 30px;
+  padding: 8px 15px;
+  align-self: flex-start;
+  font-size: 13px;
+  box-shadow: 0 2px 14px #4b3f7912;
+}
+.accessForm {
+  padding: 50px 12%;
+  align-self: center;
+}
+.accessForm p.hint {
+  margin-top: 10px;
+}
+.accessForm .field {
+  margin-top: 21px;
+}
+.accessForm .primary {
+  min-height: 48px;
+}
+.pass {
+  position: relative;
+}
+.pass input {
+  padding-right: 48px;
+}
+.pass button {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #746a90;
+  padding: 8px;
+}
+.pass button svg {
+  width: 19px;
+  height: 19px;
+}
+.swapAuth,
+.deleteAccount {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--main);
+  margin: 16px auto 0;
+  padding: 6px;
+  font-size: 14px;
+}
+.deleteAccount {
+  color: #b54252;
+}
+.accessHint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-top: 1px solid var(--line);
+  padding-top: 19px;
+  margin-top: 21px;
+  font-size: 13px;
+}
+.accountId {
+  overflow-wrap: anywhere;
+}
+.deleteCheck {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  margin: 18px 0 0;
+}
+.deleteCheck input {
+  accent-color: var(--main);
+}
+.accountActions {
+  margin-top: 20px;
+}
+.destructive,
+.destructive:hover {
+  background: #b74154;
+}
+.access [role='alert'] {
+  margin-top: 16px;
+  font-size: 14px;
+}
+.demoTag {
+  background: #fff9;
+  color: #71599c;
+  font-size: 12px;
+  border: 1px solid #ffffff88;
+  padding: 2px 8px;
+  border-radius: 8px;
+}
+.firstImport {
+  border-radius: 17px;
+  background: #eeebff;
+  padding: 16px 20px;
+  margin-top: 16px;
+}
+.firstImport p {
+  font-size: 14px;
+  margin-top: 5px;
+}
+.loader {
+  display: grid;
+  place-content: center;
+  gap: 20px;
+  min-height: 80vh;
+  text-align: center;
+}
+.loader .primary {
+  justify-self: center;
+}
+@media (min-width: 911px) and (max-width: 1060px) {
+  .topbar nav {
+    gap: 12px;
+  }
+  .topbar nav a {
+    gap: 4px;
+    font-size: 14px;
+  }
+  .topbar nav a svg {
+    width: 17px;
+  }
+  .topbar .mode {
+    max-width: 135px;
+  }
+  .topbar .tools {
+    gap: 12px;
+  }
+}
+@media (max-width: 910px) {
+  .topbar nav {
+    gap: 0;
+  }
+  .access {
+    margin: 16px auto;
+    grid-template-columns: 1fr 1.2fr;
+  }
+  .accessStory {
+    padding: 32px 24px;
+  }
+  .accessStory h1 {
+    font-size: 25px;
+  }
+  .accessForm {
+    padding: 32px 8%;
+  }
+  .accessHint {
+    font-size: 12px;
+  }
+}
+@media (max-width: 720px) {
+  .access {
+    display: block;
+    margin: 0 auto;
+    max-width: 480px;
+  }
+  .accessStory {
+    border-radius: 0;
+    background-size: cover;
+    background-position: 76% 47%;
+    min-height: 135px;
+    justify-content: center;
+  }
+  .accessStory:before {
+    background: linear-gradient(90deg, #eeeaff 5%, #ebe6feea 30%, transparent 78%);
+  }
+  .accessStory h1 {
+    font-size: 22px;
+  }
+  .accessStory .row {
+    display: none;
+  }
+  .accessStory p {
+    font-size: 13px;
+    max-width: 60%;
+  }
+  .accessForm {
+    padding: 24px;
+  }
+  .accessForm h2 {
+    font-size: 19px;
+  }
+  .accessForm .field {
+    margin-top: 13px;
+  }
+  .firstImport {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 16px;
+  }
+  .firstImport button {
+    min-height: 38px;
+  }
+  .recordActions {
+    gap: 6px;
+  }
+  .recordActions button {
+    padding: 0 11px;
+    font-size: 13px;
+    gap: 4px;
+  }
+  .recordActions button svg {
+    width: 15px;
+  }
+  .topbar .mode {
+    max-width: 126px;
+  }
+}
+@media (max-width: 480px) {
+  nav a.row {
+    font-size: 12px;
+  }
+  .hero .date .demoTag {
+    font-size: 11px;
+    padding: 1px 5px;
+  }
+  .hero .date {
+    font-size: 12px;
+  }
+  .accessStory {
+    padding: 18px;
+  }
+  .accessForm {
+    padding: 20px;
+  }
+  .accessForm .primary {
+    min-height: 43px;
+  }
+}
+@media (max-width: 380px) {
+  .recordActions button svg {
+    display: none;
+  }
+  .recordActions button {
+    padding: 0 8px;
+  }
+  .topbar .mode {
+    max-width: 110px;
+  }
+  .hero .date {
+    gap: 3px;
+    font-size: 11px;
+  }
+  .hero .date .demoTag {
+    padding: 1px 4px;
+  }
+}

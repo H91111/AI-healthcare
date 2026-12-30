@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ChevronRight, Pencil, Plus, Trash2, FileUp } from 'lucide-react'
 import { keys, metrics, Trend, type Key } from './Charts'
 import { activities, type Analysis } from './engine'
 import { dateKey, format, scale, stamp, type Profile } from './model'
@@ -7,6 +7,7 @@ import { ratings } from './Explore'
 
 type RecordsProps = {
   profile: Profile
+  ingest?: () => void
   an: Analysis
   metric: Key
   pick: (k: Key) => void
@@ -14,7 +15,8 @@ type RecordsProps = {
   feel: () => void
   remove: (key: 'days' | 'moods' | 'feedback', idx: number) => void
 }
-export function Records({ profile: p, an, metric, pick, edit, feel, remove }: RecordsProps) {
+export function Records({ profile: p, an, metric, pick, edit, feel, remove, ingest }: RecordsProps) {
+  const [limit, more] = useState(30)
   const [tab, changeTab] = useState(0)
   const [length, setLength] = useState(7)
   const m = an.metrics[metric]
@@ -24,10 +26,18 @@ export function Records({ profile: p, an, metric, pick, edit, feel, remove }: Re
       <div className="bar pageTitle">
         <h1>健康记录</h1>
         {tab === 0 ? (
-          <button className="primary" onClick={() => edit(dateKey())}>
-            <Plus />
-            录入数据
-          </button>
+          <div className="row recordActions">
+            {ingest && (
+              <button className="secondary" onClick={ingest}>
+                <FileUp />
+                导入数据
+              </button>
+            )}
+            <button className="primary" onClick={() => edit(dateKey())}>
+              <Plus />
+              录入数据
+            </button>
+          </div>
         ) : tab === 1 ? (
           <button className="primary" onClick={feel}>
             <Plus />
@@ -35,6 +45,11 @@ export function Records({ profile: p, an, metric, pick, edit, feel, remove }: Re
           </button>
         ) : null}
       </div>
+      {!ingest && (
+        <p className="hint">
+          当前为演示档案。<a href="#profile">登录或注册</a>后即可导入个人记录。
+        </p>
+      )}
       <div className="row chips">
         {['身体数据', '心情与精力', '活动反馈'].map((name, i) => (
           <button key={name} aria-pressed={i === tab} onClick={() => changeTab(i)}>
@@ -83,85 +98,115 @@ export function Records({ profile: p, an, metric, pick, edit, feel, remove }: Re
         )}
         {tab === 0 &&
           p.days
-            .map((row, i) => (
-              <div className="log" key={row.date}>
-                <div>
-                  <b>{row.date}</b>
-                  <small>
-                    {row.source === '演示' ? '模拟日汇总' : row.source + ' · ' + stamp(row.recorded)}
-                  </small>
+            .slice(-limit)
+            .map((row, pos) => {
+              const i = Math.max(0, p.days.length - limit) + pos
+              return (
+                <div className="log" key={row.date + i}>
+                  <div>
+                    <b>{row.date}</b>
+                    <small>
+                      {row.origins
+                        ? '分项记录'
+                        : row.source === '演示'
+                          ? '模拟日汇总'
+                          : row.source + ' · ' + stamp(row.recorded)}
+                    </small>
+                  </div>
+                  <div className="logDetails">
+                    {keys.map((k, j) => (
+                      <span key={k}>
+                        {['心率', '睡眠', '步数'][j]} {format(row[k], k)}
+                        {row.origins && row[k] != null && (
+                          <small>
+                            {(row.origins[k] ?? row).source} · {stamp((row.origins[k] ?? row).recorded)}
+                          </small>
+                        )}
+                      </span>
+                    ))}
+                  </div>
+                  <div className="row">
+                    <button
+                      className="iconButton"
+                      aria-label={'编辑 ' + row.date}
+                      onClick={() => edit(row.date)}
+                    >
+                      <Pencil size={17} />
+                    </button>
+                    <button
+                      className="iconButton"
+                      aria-label={'删除 ' + row.date}
+                      onClick={() => remove('days', i)}
+                    >
+                      <Trash2 size={17} />
+                    </button>
+                  </div>
                 </div>
-                <div className="logDetails">
-                  {keys.map((k, j) => (
-                    <span key={k}>
-                      {['心率', '睡眠', '步数'][j]} {format(row[k], k)}
-                    </span>
-                  ))}
-                </div>
-                <div className="row">
+              )
+            })
+            .reverse()}
+        {tab === 1 &&
+          p.moods
+            .slice(-limit)
+            .map((row, pos) => {
+              const i = Math.max(0, p.moods.length - limit) + pos
+              return (
+                <div className="log" key={row.time + i}>
+                  <div>
+                    <b>{stamp(row.time)}</b>
+                    <small>{row.demo ? '演示感受' : '本人填写'}</small>
+                  </div>
+                  <div className="note">
+                    心情{scale.mood[row.mood - 1]}　精力{scale.energy[row.energy - 1]}
+                    {row.note && <small>{row.note}</small>}
+                  </div>
                   <button
                     className="iconButton"
-                    aria-label={'编辑 ' + row.date}
-                    onClick={() => edit(row.date)}
-                  >
-                    <Pencil size={17} />
-                  </button>
-                  <button
-                    className="iconButton"
-                    aria-label={'删除 ' + row.date}
-                    onClick={() => remove('days', i)}
+                    aria-label="删除感受"
+                    onClick={() => remove('moods', i)}
                   >
                     <Trash2 size={17} />
                   </button>
                 </div>
-              </div>
-            ))
-            .reverse()}
-        {tab === 1 &&
-          p.moods
-            .map((row, i) => (
-              <div className="log" key={row.time}>
-                <div>
-                  <b>{stamp(row.time)}</b>
-                  <small>{row.demo ? '演示感受' : '本人填写'}</small>
-                </div>
-                <div className="note">
-                  心情{scale.mood[row.mood - 1]}　精力{scale.energy[row.energy - 1]}
-                  {row.note && <small>{row.note}</small>}
-                </div>
-                <button className="iconButton" aria-label="删除感受" onClick={() => remove('moods', i)}>
-                  <Trash2 size={17} />
-                </button>
-              </div>
-            ))
+              )
+            })
             .reverse()}
         {tab === 2 &&
           p.feedback
-            .map((row, i) => (
-              <div className="log" key={row.time}>
-                <div>
-                  <b>{activities.find((a) => a.id === row.activityId)?.title}</b>
-                  <small>{stamp(row.time)}</small>
+            .slice(-limit)
+            .map((row, pos) => {
+              const i = Math.max(0, p.feedback.length - limit) + pos
+              return (
+                <div className="log" key={row.time + i}>
+                  <div>
+                    <b>{activities.find((a) => a.id === row.activityId)?.title}</b>
+                    <small>{stamp(row.time)}</small>
+                  </div>
+                  <div className="note">
+                    {ratings[row.rating + 1]}
+                    {row.context && (
+                      <small>
+                        当时心情{scale.mood[row.context.mood - 1]}，精力
+                        {scale.energy[row.context.energy - 1]}
+                      </small>
+                    )}
+                  </div>
+                  <button
+                    className="iconButton"
+                    aria-label="删除反馈"
+                    onClick={() => remove('feedback', i)}
+                  >
+                    <Trash2 size={17} />
+                  </button>
                 </div>
-                <div className="note">
-                  {ratings[row.rating + 1]}
-                  {row.context && (
-                    <small>
-                      当时心情{scale.mood[row.context.mood - 1]}，精力
-                      {scale.energy[row.context.energy - 1]}
-                    </small>
-                  )}
-                </div>
-                <button
-                  className="iconButton"
-                  aria-label="删除反馈"
-                  onClick={() => remove('feedback', i)}
-                >
-                  <Trash2 size={17} />
-                </button>
-              </div>
-            ))
+              )
+            })
             .reverse()}
+        {rows.length > limit && (
+          <button className="secondary full" onClick={() => more(limit + 30)}>
+            查看更多记录（还剩 {rows.length - limit} 条）
+          </button>
+        )}
       </section>
     </>
   )
@@ -220,6 +265,12 @@ export function AnalysisInfo({
             ? '本地岭回归模型已根据带有心情和精力的活动反馈学习偏好，结合近期评价调整顺序。'
             : '当前优先参考自评精力、心情和最近的活动评价。积累 3 条带有状态的反馈后，会用本地模型学习偏好。'}
       </p>
+      {p.personalize && !!p.health?.interests?.length && (
+        <p className="hint">
+          优先展示你在健康档案中选择的兴趣方向（{p.health.interests.join('、')}），每个方向额外增加 2.5
+          分排序权重。
+        </p>
+      )}
       <button className="secondary full" onClick={go}>
         查看健康记录
         <ChevronRight />

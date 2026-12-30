@@ -8,5 +8,4 @@ const notice =
   '\n</script>'
 const result = html.replace('</body>', () => notice + '\n</body>')
 await mkdir('outputs', { recursive: true })
-await writeFile('outputs/知微守护.html', result)
 await writeFile('dist/index.html', result)

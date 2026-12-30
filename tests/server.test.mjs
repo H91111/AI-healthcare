@@ -1,0 +1,191 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { mkdtempSync, rmdirSync, unlinkSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
+import { createServer } from '../server/index.mjs'
+
+async function start(t) {
+  const folder = mkdtempSync(join(tmpdir(), 'zhiwei-verification-'))
+  const dbPath = join(folder, 'test.sqlite')
+  let server, base
+  async function restart() {
+    if (server) await new Promise((resolve) => server.close(resolve))
+    server = createServer({ dbPath })
+    server.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    base = 'http://127.0.0.1:' + server.address().port
+  }
+  await restart()
+  t.after(async () => {
+    await new Promise((resolve) => server.close(resolve))
+    unlinkSync(dbPath)
+    rmdirSync(folder)
+  })
+  async function api(route, data, cookie = '', headers = {}) {
+    const res = await fetch(base + '/api/' + route, {
+      method: ['session', 'identity'].includes(route) ? 'GET' : route === 'profile' ? 'PUT' : 'POST',
+      headers: { 'content-type': 'application/json', origin: base, cookie, ...headers },
+      body: data === undefined ? undefined : JSON.stringify(data),
+    })
+    const raw = res.headers.get('set-cookie')
+    return { status: res.status, data: await res.json(), cookie: raw?.split(';')[0], raw }
+  }
+  return { api, restart, dbPath }
+}
+
+const first = { username: '示例A', password: 'long-test-passphrase' }
+const second = { username: '示例B', password: 'different-passphrase' }
+const sample = {
+  date: '2024-02-29',
+  rhr: 67,
+  sleep: null,
+  steps: 0,
+  source: '导入',
+  recorded: '2024-03-01T02:00:00.000Z',
+}
+
+test('档案在重启后保留，不同账户数据隔离，旧版本和无效导入不能覆盖记录', async (t) => {
+  const { api, restart } = await start(t)
+  const a = await api('register', first)
+  assert.equal(a.status, 200)
+  assert.match(a.raw, /HttpOnly; SameSite=Strict/)
+  assert.equal(a.data.profile.days.length, 0)
+  assert.equal((await api('register', { ...first, username: '示例a' })).status, 409)
+  const b = await api('register', second)
+  assert.notEqual(a.data.user.id, b.data.user.id)
+  const saved = {
+    ...a.data.profile,
+    name: '晓夏',
+    health: { height: 160, weight: 50, measuredOn: sample.date },
+    days: [sample],
+  }
+  const write = { userId: a.data.user.id, revision: 0, profile: saved }
+  assert.equal((await api('profile', write)).status, 401)
+  assert.equal((await api('profile', write, b.cookie)).status, 409)
+  const concurrent = await Promise.all([
+    api('profile', write, a.cookie),
+    api('profile', write, a.cookie),
+  ])
+  assert.deepEqual(concurrent.map((r) => r.status).sort(), [200, 409])
+  for (const days of [
+    [sample, sample],
+    [{ ...sample, date: '2024-02-30' }],
+    [{ ...sample, source: '演示' }],
+  ]) {
+    const invalid = await api(
+      'profile',
+      { ...write, revision: 1, profile: { ...saved, days } },
+      a.cookie,
+    )
+    assert.equal(invalid.status, 400)
+  }
+  await restart()
+  const restored = (await api('session', undefined, a.cookie)).data
+  assert.deepEqual(restored.profile, saved)
+  assert.equal(restored.revision, 1)
+  assert.deepEqual((await api('session', undefined, b.cookie)).data, b.data)
+})
+
+test('只修改偏好不会重写日记录，混合保存只写入变更日期', async (t) => {
+  const { api, dbPath } = await start(t)
+  const { cookie, data } = await api('register', first)
+  const save = (revision, profile) => api('profile', { userId: data.user.id, revision, profile }, cookie)
+  const changed = { ...sample, date: '2024-03-01' }
+  const removed = { ...sample, date: '2024-03-02' }
+  const profile = { ...data.profile, days: [sample, changed, removed] }
+  assert.equal((await save(0, profile)).status, 200)
+  const db = new DatabaseSync(dbPath)
+  try {
+    // Observe physical row operations, since an identical API result can hide
+    // an unnecessary delete-and-reinsert or an unconditional SQL update.
+    db.exec(`
+      CREATE TABLE writes (event TEXT);
+      CREATE TRIGGER log_i AFTER INSERT ON daily_records BEGIN
+        INSERT INTO writes VALUES ('insert ' || NEW.date); END;
+      CREATE TRIGGER log_u AFTER UPDATE ON daily_records BEGIN
+        INSERT INTO writes VALUES ('update ' || NEW.date); END;
+      CREATE TRIGGER log_d AFTER DELETE ON daily_records BEGIN
+        INSERT INTO writes VALUES ('delete ' || OLD.date); END;
+    `)
+    const writes = () =>
+      db
+        .prepare('SELECT event FROM writes ORDER BY event')
+        .all()
+        .map((r) => r.event)
+    profile.personalize = false
+    assert.equal((await save(1, profile)).status, 200)
+    assert.deepEqual(writes(), [])
+    profile.days = [sample, { ...changed, sleep: 7.5 }, { ...sample, date: '2024-03-03' }]
+    assert.equal((await save(2, profile)).status, 200)
+    assert.deepEqual(writes(), ['delete 2024-03-02', 'insert 2024-03-03', 'update 2024-03-01'])
+    assert.deepEqual((await api('session', undefined, cookie)).data.profile, profile)
+  } finally {
+    db.close()
+  }
+})
+
+test('更新密码撤销旧会话，退出和删除账户使旧凭据失效并清理关联记录', async (t) => {
+  const { api, dbPath } = await start(t)
+  const a = await api('register', first)
+  const b = await api('login', first)
+  const userId = a.data.user.id
+  const next = { username: first.username, password: 'replacement-passphrase' }
+  const req = { userId, currentPassword: first.password, newPassword: next.password }
+  assert.equal(
+    (await api('password', { ...req, currentPassword: 'incorrect-passphrase' }, a.cookie)).status,
+    403,
+  )
+  const changed = await api('password', req, a.cookie)
+  assert.equal(changed.status, 200)
+  for (const cookie of [a.cookie, b.cookie])
+    assert.deepEqual((await api('session', undefined, cookie)).data, { user: null })
+  assert.equal((await api('login', first)).status, 401)
+  assert.equal((await api('logout', {}, changed.cookie)).status, 200)
+  assert.deepEqual((await api('session', undefined, changed.cookie)).data, { user: null })
+  const login = await api('login', next)
+  assert.equal(login.data.user.id, userId)
+  assert.equal(
+    (
+      await api(
+        'profile',
+        { userId, revision: 0, profile: { ...login.data.profile, days: [sample] } },
+        login.cookie,
+      )
+    ).status,
+    200,
+  )
+  assert.equal((await api('delete', { userId, password: first.password }, login.cookie)).status, 403)
+  assert.equal((await api('delete', { userId, password: next.password }, login.cookie)).status, 200)
+  assert.deepEqual((await api('session', undefined, login.cookie)).data, { user: null })
+  assert.equal((await api('login', next)).status, 401)
+  const db = new DatabaseSync(dbPath, { readOnly: true })
+  try {
+    for (const table of ['users', 'profiles', 'daily_records', 'sessions'])
+      assert.equal(db.prepare('SELECT count(*) AS n FROM ' + table).get().n, 0)
+  } finally {
+    db.close()
+  }
+})
+
+test('拒绝跨站提交、非 JSON 写入和已过期的登录状态', async (t) => {
+  const { api, dbPath } = await start(t)
+  assert.equal((await api('register', first, '', { origin: 'https://example.org' })).status, 403)
+  assert.equal((await api('register', first, '', { 'content-type': 'text/plain' })).status, 415)
+  const a = await api('register', first)
+  const db = new DatabaseSync(dbPath)
+  try {
+    db.exec('UPDATE sessions SET expires = 0')
+  } finally {
+    db.close()
+  }
+  assert.deepEqual((await api('session', undefined, a.cookie)).data, { user: null })
+  assert.deepEqual((await api('identity', undefined, a.cookie)).data, { userId: null })
+  assert.equal(
+    (await api('profile', { userId: a.data.user.id, revision: 0, profile: a.data.profile }, a.cookie))
+      .status,
+    401,
+  )
+})

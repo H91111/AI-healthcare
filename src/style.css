@@ -878,6 +878,21 @@ textarea {
   .log > div:first-child {
     width: 152px;
   }
+  .logDetails:has(small) {
+    gap: 5px;
+    flex-direction: column;
+  }
+  .logDetails:has(small) > span {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .logDetails > span small {
+    margin-top: 0;
+    font-size: 12px;
+  }
 }
 @media (max-width: 720px) {
   .shell {
