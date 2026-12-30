@@ -13,9 +13,9 @@ if (
   throw new Error('请在 Windows x64 上使用 Node.js 24 构建便携版。')
 
 const output = resolve('outputs')
-const base = '知微守护-v0.4'
+const base = '知痛·拾趣-v0.5'
 const portable = join(output, base + '-Windows')
-const start = '启动知微守护.cmd'
+const start = '启动知痛拾趣.cmd'
 const common = [
   'dist/index.html',
   'package.json',
@@ -25,6 +25,7 @@ const common = [
   'server/storage.mjs',
   'server/api.mjs',
   'server/schema.ts',
+  'src/journey/types.ts',
   start,
   '使用说明.txt',
 ]

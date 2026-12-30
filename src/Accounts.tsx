@@ -241,7 +241,7 @@ export function AccountDialog({
 }
 export function backup(profile: Profile) {
   const link = document.createElement('a')
-  const file = JSON.stringify({ ...profile, mode: 'personal', version: 4, exportedAt: now() })
+  const file = JSON.stringify({ ...profile, mode: 'personal', version: 5, exportedAt: now() })
   link.href = URL.createObjectURL(new Blob([file], { type: 'application/json' }))
   link.download = '知微守护-个人备份-' + dateKey() + '.json'
   link.click()
@@ -255,7 +255,7 @@ export function BackupDialog({ profile, close }: { profile: Profile; close: () =
         <FileJson />
         <span>
           <b>完整备份 · JSON</b>
-          <small>包含健康档案、偏好、跟踪复测和演练等全部记录，可用于恢复。</small>
+          <small>包含健康档案、活动手记、兴趣目标、康复安排和跟踪复测等记录。</small>
         </span>
         <ChevronRight />
       </button>

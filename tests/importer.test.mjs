@@ -100,7 +100,7 @@ test('旧版个人备份恢复完整记录，拒绝演示数据和不正确的�
   )
   for (const extra of [
     { mode: 'demo' },
-    { version: 5 },
+    { version: 6 },
     { days: [{ ...old, source: '演示' }] },
     { health: { contactName: '小林', contactPhone: '-----' } },
     { moods: [{ ...original.moods[0], demo: true }] },

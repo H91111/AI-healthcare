@@ -100,8 +100,7 @@ export default function ImportData({ profile, close, save }: Props) {
         {!file && (
           <>
             <p className="hint">
-              用 CSV 补充身体记录，或用知微守护 v0.1 至 v0.4 的个人 JSON
-              备份恢复完整档案。确认前不会写入数据。
+              用 CSV 补充身体记录，或用 v0.1 至 v0.5 的个人 JSON 备份恢复完整档案。确认前不会写入数据。
             </p>
             <button className="importSelect" onClick={() => input.current?.click()} disabled={reading}>
               <FileUp size={28} />
@@ -111,7 +110,10 @@ export default function ImportData({ profile, close, save }: Props) {
             {error && <p role="alert">{error}</p>}
             <div className="bar importTemplate">
               <b>身体数据模板</b>
-              <button className="row" onClick={() => downloadCSV(dailyCSV([]), '知微守护-导入模板.csv')}>
+              <button
+                className="row"
+                onClick={() => downloadCSV(dailyCSV([]), '知微守护-导入模板.csv')}
+              >
                 <Download size={16} />
                 下载 CSV 模板
               </button>
@@ -251,6 +253,21 @@ export default function ImportData({ profile, close, save }: Props) {
                 </thead>
                 <tbody>
                   <tr>
+                    <td>活动手记</td>
+                    <td>{profile.journey?.episodes.length ?? 0}</td>
+                    <td>{backup.journey?.episodes.length ?? 0}</td>
+                  </tr>
+                  <tr>
+                    <td>兴趣档案</td>
+                    <td>{profile.journey?.interests.length ?? 0}</td>
+                    <td>{backup.journey?.interests.length ?? 0}</td>
+                  </tr>
+                  <tr>
+                    <td>康复安排</td>
+                    <td>{Number(!!profile.journey?.care)}</td>
+                    <td>{Number(!!backup.journey?.care)}</td>
+                  </tr>
+                  <tr>
                     <td>跟踪（组）</td>
                     <td>{profile.followUps?.length ?? 0}</td>
                     <td>{backup.followUps?.length ?? 0}</td>
@@ -271,7 +288,7 @@ export default function ImportData({ profile, close, save }: Props) {
               </table>
             </div>
             <p className="hint">
-              恢复会替换当前档案、所有记录和偏好。备份中没有的内容会清除，包括跟踪、复测和提醒。登录账号和密码保持不变。
+              恢复会替换当前档案、所有记录和偏好。备份中没有的内容会清除，包括活动手记、兴趣、康复安排、跟踪与提醒。登录账号和密码保持不变。
             </p>
             <label className="importConfirm">
               <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} />

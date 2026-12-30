@@ -1,0 +1,59 @@
+export const outcomes = ['待参加', '照常', '缩短', '换方式', '没去', '未举行', '未反馈'] as const
+export const reasons = [
+  '当时不适',
+  '担心再痛',
+  '时间冲突',
+  '兴趣变化',
+  '场地或同伴',
+  '情绪或精力',
+  '其他',
+] as const
+export const wishes = ['还想参加', '想换兴趣', '不确定', '暂停提醒'] as const
+export type Outcome = (typeof outcomes)[number]
+export type Reason = (typeof reasons)[number]
+export type Wish = (typeof wishes)[number]
+export type Interest = { name: string; goal: string; wish: Wish }
+export type Episode = {
+  id: string
+  activity: string
+  day: string // local YYYY-MM-DD
+  start: string // local HH:mm
+  minutes: number // planned
+  intent: '想参加' | '不确定' | '不想参加'
+  conflict: boolean // known calendar conflict
+  outcome: Outcome
+  actual?: number
+  feeling: '未知' | '不适' | '无不适'
+  pain?: {
+    site: string
+    at: string // local HH:mm
+    intensity?: number // 0-10
+    detail: string
+    source: '手动' | '模拟手表'
+  }
+  note: string
+  reasons: Reason[] // only explicitly confirmed
+  joy?: number // 1..5
+  again?: Wish
+  snapshot?: { at: string; hints: Reason[]; version: string } // frozen before reason confirmation
+  createdAt: string // ISO UTC
+  updatedAt: string
+  demo?: true
+}
+export type CarePlan = {
+  task: string
+  limits: string
+  stop: string
+  date: string // YYYY-MM-DD
+  slots: string[] // 1-2 allowed HH:mm
+  busy: string[] // subset of slots
+  selected?: string // allowed HH:mm
+  status: '待安排' | '已安排' | '已完成' | '已暂停'
+  feedback: string
+  updatedAt: string // ISO UTC
+}
+export type Journey = {
+  interests: Interest[]
+  episodes: Episode[]
+  care?: CarePlan
+}

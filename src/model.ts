@@ -37,6 +37,7 @@ export type HealthInfo = {
 export type MoodEntry = CheckIn & { day: string; time: string; note: string; demo?: boolean }
 export type Response = Feedback & { time: string; context?: CheckIn }
 export type Profile = {
+  journey?: import('./journey/types.ts').Journey
   followUps?: import('./followup.ts').FollowUp[]
   health?: HealthInfo
   name: string
@@ -87,7 +88,7 @@ export function blank(mode: Mode): Profile {
       }))
     : []
   return {
-    name: demo ? '小满' : '朋友',
+    name: demo ? '小林' : '朋友',
     days,
     moods: demo ? [{ mood: 4, energy: 3, day: dateKey(), time: now(), note: '', demo: true }] : [],
     feedback: [],

@@ -48,6 +48,7 @@ import { snapshot, type FollowUp } from './followup'
 import type { Entry } from './model'
 import type { Report } from './insight'
 import './tracking.css'
+import { JourneyApp, initialJourney } from './journey/JourneyApp'
 
 const pages = [
   '今日概览',
@@ -58,10 +59,30 @@ const pages = [
   '状态分析',
   '模拟手表',
   '复测跟踪',
+  '活动手记',
+  '兴趣档案',
+  '康复安排',
+  '就诊摘要',
 ]
 const icons = [House, ChartNoAxesColumn, Compass, ShieldCheck, UserRound, ScanHeart]
-const paths = ['today', 'records', 'explore', 'safety', 'profile', 'insights', 'watch', 'tracking']
-const pageFromURL = () => Math.max(0, paths.indexOf(location.hash.slice(1)))
+const paths = [
+  'today',
+  'records',
+  'explore',
+  'safety',
+  'profile',
+  'insights',
+  'watch',
+  'tracking',
+  'journey',
+  'interests',
+  'care',
+  'visit',
+]
+const pageFromURL = () => {
+  const index = paths.indexOf(location.hash.slice(1))
+  return index === -1 ? 8 : index
+}
 function demoData(): Profile {
   try {
     const raw = localStorage.getItem('zhiwei.v4.demo')
@@ -86,6 +107,7 @@ function App({
   const mode = session ? 'personal' : 'demo'
   const [p, setProfile] = useState(() => session?.profile ?? demoData())
   const [write] = useState(() => makeWriter(session, p))
+  const initial = useMemo(() => initialJourney(!session, dateKey()), [session])
   const [page, setPage] = useState(pageFromURL)
   const [period, setPeriod] = useState<Period>(14)
   const [trackId, selectTrack] = useState<string>()
@@ -133,7 +155,7 @@ function App({
     }
   }, [])
   useEffect(() => {
-    document.title = '知微守护 · ' + pages[page]
+    document.title = (page >= 8 ? '知痛·拾趣' : '知微守护') + ' · ' + pages[page]
   }, [page])
   useEffect(() => {
     const leaving = (e: BeforeUnloadEvent) => {
@@ -246,271 +268,304 @@ function App({
     .toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' })
     .replace('星期', '　星期')
   return (
-    <div className="appRoot" aria-busy={busy} onSubmitCapture={whileSaving} onClickCapture={whileSaving}>
-      <header className="topbar">
-        <div className="shell bar">
-          <button className="brand row" onClick={() => go(0)}>
-            <svg viewBox="0 0 46 42" width="40" aria-hidden="true">
-              <defs>
-                <linearGradient id="violet" x1="0" x2=".8" y1="0" y2="1">
-                  <stop stopColor="#ae7dff" />
-                  <stop offset="1" stopColor="#7141eb" />
-                </linearGradient>
-              </defs>
-              <path d="M23 40 4 22C-9 7 12-8 23 6 35-8 55 7 42 22Z" fill="url(#violet)" />
-              <path
-                d="M1 20h12l4 5 5-15 5 20 4-10h14"
-                fill="none"
-                stroke="#fff"
-                strokeWidth="2.35"
-                strokeLinejoin="round"
-              />
-            </svg>
-            知微守护
-          </button>
-          <nav aria-label="主导航">
-            {[0, 5, 1, 2, 3, 4].map((i) => {
-              const name = pages[i]
-              const Icon = icons[i]
-              return (
-                <a
-                  key={name}
-                  className="row"
-                  href={'#' + paths[i]}
-                  aria-current={page === i || (i === 5 && page >= 5) ? 'page' : undefined}
-                  aria-label={name}
+    <div
+      className="appRoot"
+      aria-busy={busy}
+      onSubmitCapture={whileSaving}
+      onClickCapture={whileSaving}
+    >
+      {page >= 8 ? (
+        <JourneyApp
+          key={page}
+          tab={page - 8}
+          data={p.journey ?? initial}
+          name={p.name}
+          today={today}
+          demo={!session}
+          personalize={p.personalize}
+          account={() => (session ? show('account') : go(4))}
+          settings={() => show('settings')}
+          save={(journey, msg) => update({ journey }, msg)}
+        />
+      ) : (
+        <>
+          <header className="topbar">
+            <div className="shell bar">
+              <button className="brand row" onClick={() => go(0)}>
+                <svg viewBox="0 0 46 42" width="40" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="violet" x1="0" x2=".8" y1="0" y2="1">
+                      <stop stopColor="#ae7dff" />
+                      <stop offset="1" stopColor="#7141eb" />
+                    </linearGradient>
+                  </defs>
+                  <path d="M23 40 4 22C-9 7 12-8 23 6 35-8 55 7 42 22Z" fill="url(#violet)" />
+                  <path
+                    d="M1 20h12l4 5 5-15 5 20 4-10h14"
+                    fill="none"
+                    stroke="#fff"
+                    strokeWidth="2.35"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                知微守护
+              </button>
+              <nav aria-label="主导航">
+                {[0, 5, 1, 2, 3, 4].map((i) => {
+                  const name = pages[i]
+                  const Icon = icons[i]
+                  return (
+                    <a
+                      key={name}
+                      className="row"
+                      href={'#' + paths[i]}
+                      aria-current={page === i || (i === 5 && page >= 5) ? 'page' : undefined}
+                      aria-label={name}
+                    >
+                      <Icon size={20} />
+                      <span>{name}</span>
+                      <span className="navShort">
+                        {['首页', '记录', '探索', '守护', '档案', '分析'][i]}
+                      </span>
+                    </a>
+                  )
+                })}
+              </nav>
+              <div className="tools row">
+                <button
+                  disabled={busy}
+                  className="mode row"
+                  onClick={() => (session ? show('account') : go(4))}
                 >
-                  <Icon size={20} />
-                  <span>{name}</span>
-                  <span className="navShort">{['首页', '记录', '探索', '守护', '档案', '分析'][i]}</span>
-                </a>
-              )
-            })}
-          </nav>
-          <div className="tools row">
-            <button
-              disabled={busy}
-              className="mode row"
-              onClick={() => (session ? show('account') : go(4))}
-            >
-              {session ? <NotebookPen /> : <UserRound />}
-              {session ? (
-                <>
-                  <span className="userLabel">{session.user.username}</span>
-                  <ChevronDown size={16} />
-                </>
-              ) : (
-                '登录 / 注册'
-              )}
-            </button>
-            <button className="iconButton" onClick={() => show('settings')} aria-label="偏好与数据">
-              <Cog size={23} />
-            </button>
-          </div>
-        </div>
-      </header>
-      <main className="shell">
-        {session && (
-          <div className="srOnly" role="status">
-            {busy ? '保存中' : ''}
-          </div>
-        )}
-        {page === 0 && (
-          <>
-            <section className="hero">
-              <div className="date row">
-                <CalendarDays size={19} />
-                {todayLabel}
-                {!session && <span className="demoTag">演示数据</span>}
-              </div>
-              <h1>
-                你好，{p.name}
-                <span className="star" aria-hidden="true">
-                  <Sparkle size={18} />
-                  <Sparkle size={24} />
-                </span>
-              </h1>
-              <p>{overview.review ? overview.title + '。' : analysis.title + '。'}</p>
-              <div className="row heroButtons">
-                <button className="primary" onClick={() => show('check')}>
-                  <Plus />
-                  记录感受
+                  {session ? <NotebookPen /> : <UserRound />}
+                  {session ? (
+                    <>
+                      <span className="userLabel">{session.user.username}</span>
+                      <ChevronDown size={16} />
+                    </>
+                  ) : (
+                    '登录 / 注册'
+                  )}
                 </button>
-                <button className="secondary" onClick={() => go(5)}>
-                  <Sparkle />
-                  状态分析
+                <button className="iconButton" onClick={() => show('settings')} aria-label="偏好与数据">
+                  <Cog size={23} />
                 </button>
               </div>
-            </section>
-            <div className="bar section">
-              <h2>
-                身体数据 <span>近 7 天</span>
-              </h2>
-              <button onClick={() => go(1)}>
-                全部记录
-                <ChevronRight />
-              </button>
             </div>
-            <div className="trio">
-              {keys.slice(0, 3).map((k) => (
-                <MetricCard
-                  key={k}
-                  k={k}
-                  m={analysis.metrics[k]}
-                  days={p.days}
-                  onClick={() => {
-                    pick(k)
-                    if (analysis.metrics[k].value == null) edit(today)
-                    else go(1)
-                  }}
-                />
-              ))}
+          </header>
+          <div className="jt-return">
+            <div className="shell">
+              <a href="#journey">‹　返回知痛·拾趣</a>
+              <span>健康中心</span>
             </div>
-            <div className="insHome">
-              <button onClick={() => go(5)}>
-                <ScanHeart size={22} />
-                <span>
-                  <b>{overview.title}</b>
-                  <small>
-                    个人基线 · 过去 {period} 天 · 已比较 {analysis.report.tested.length} 项
-                  </small>
-                </span>
-                <ChevronRight size={17} />
-              </button>
-              <button onClick={() => go(6)}>
-                <Watch size={22} />
-                <span>
-                  <b>模拟手表</b>
-                  <small>体验 4 种实时数据流</small>
-                </span>
-                <ChevronRight size={17} />
-              </button>
-            </div>
-            <TrackingNotice items={tracking} open={openTrack} review={overview.review} />
-            {session && !p.days.length && (
-              <div className="firstImport bar">
-                <div>
-                  <b>从第一条记录开始</b>
-                  <p>可以手动录入，也可导入 CSV 或恢复旧版个人备份。</p>
-                </div>
-                <button className="secondary" onClick={() => show('import')}>
-                  导入数据
-                  <ChevronRight />
-                </button>
+          </div>
+          <main className="shell">
+            {session && (
+              <div className="srOnly" role="status">
+                {busy ? '保存中' : ''}
               </div>
             )}
-            <div className="bar section">
-              <h2>{p.personalize ? '为你推荐' : '兴趣活动'}</h2>
-              <button
-                onClick={() => {
-                  setMinutes(10)
+            {page === 0 && (
+              <>
+                <section className="hero">
+                  <div className="date row">
+                    <CalendarDays size={19} />
+                    {todayLabel}
+                    {!session && <span className="demoTag">演示数据</span>}
+                  </div>
+                  <h1>
+                    你好，{p.name}
+                    <span className="star" aria-hidden="true">
+                      <Sparkle size={18} />
+                      <Sparkle size={24} />
+                    </span>
+                  </h1>
+                  <p>{overview.review ? overview.title + '。' : analysis.title + '。'}</p>
+                  <div className="row heroButtons">
+                    <button className="primary" onClick={() => show('check')}>
+                      <Plus />
+                      记录感受
+                    </button>
+                    <button className="secondary" onClick={() => go(5)}>
+                      <Sparkle />
+                      状态分析
+                    </button>
+                  </div>
+                </section>
+                <div className="bar section">
+                  <h2>
+                    身体数据 <span>近 7 天</span>
+                  </h2>
+                  <button onClick={() => go(1)}>
+                    全部记录
+                    <ChevronRight />
+                  </button>
+                </div>
+                <div className="trio">
+                  {keys.slice(0, 3).map((k) => (
+                    <MetricCard
+                      key={k}
+                      k={k}
+                      m={analysis.metrics[k]}
+                      days={p.days}
+                      onClick={() => {
+                        pick(k)
+                        if (analysis.metrics[k].value == null) edit(today)
+                        else go(1)
+                      }}
+                    />
+                  ))}
+                </div>
+                <div className="insHome">
+                  <button onClick={() => go(5)}>
+                    <ScanHeart size={22} />
+                    <span>
+                      <b>{overview.title}</b>
+                      <small>
+                        个人基线 · 过去 {period} 天 · 已比较 {analysis.report.tested.length} 项
+                      </small>
+                    </span>
+                    <ChevronRight size={17} />
+                  </button>
+                  <button onClick={() => go(6)}>
+                    <Watch size={22} />
+                    <span>
+                      <b>模拟手表</b>
+                      <small>体验 4 种实时数据流</small>
+                    </span>
+                    <ChevronRight size={17} />
+                  </button>
+                </div>
+                <TrackingNotice items={tracking} open={openTrack} review={overview.review} />
+                {session && !p.days.length && (
+                  <div className="firstImport bar">
+                    <div>
+                      <b>从第一条记录开始</b>
+                      <p>可以手动录入，也可导入 CSV 或恢复旧版个人备份。</p>
+                    </div>
+                    <button className="secondary" onClick={() => show('import')}>
+                      导入数据
+                      <ChevronRight />
+                    </button>
+                  </div>
+                )}
+                <div className="bar section">
+                  <h2>{p.personalize ? '为你推荐' : '兴趣活动'}</h2>
+                  <button
+                    onClick={() => {
+                      setMinutes(10)
+                      go(2)
+                    }}
+                  >
+                    探索全部
+                    <ChevronRight />
+                  </button>
+                </div>
+                <ActivityList list={options.slice(0, 3)} select={show} />
+                <footer>
+                  {mode === 'demo'
+                    ? '当前为演示档案，登录后可使用独立的个人档案。'
+                    : '个人记录保存于本机数据库。'}{' '}
+                  暂未连接穿戴设备。
+                </footer>
+              </>
+            )}
+            {page >= 5 && (
+              <Insights
+                begin={begin}
+                tracking={
+                  page === 7 ? (
+                    <Tracking
+                      profile={p}
+                      demo={!session}
+                      period={period}
+                      today={today}
+                      selected={trackId}
+                      select={selectTrack}
+                      begin={begin}
+                      save={(items, msg) => update({ followUps: items }, msg)}
+                    />
+                  ) : undefined
+                }
+                watch={page === 6}
+                profile={p}
+                demo={!session}
+                today={today}
+                period={period}
+                setPeriod={setPeriod}
+                edit={edit}
+                feel={() => show('check')}
+                explore={() => {
+                  setMinutes(5)
                   go(2)
                 }}
-              >
-                探索全部
-                <ChevronRight />
-              </button>
-            </div>
-            <ActivityList list={options.slice(0, 3)} select={show} />
-            <footer>
-              {mode === 'demo'
-                ? '当前为演示档案，登录后可使用独立的个人档案。'
-                : '个人记录保存于本机数据库。'}{' '}
-              暂未连接穿戴设备。
-            </footer>
-          </>
-        )}
-        {page >= 5 && (
-          <Insights
-            begin={begin}
-            tracking={
-              page === 7 ? (
-                <Tracking
-                  profile={p}
-                  demo={!session}
-                  period={period}
-                  today={today}
-                  selected={trackId}
-                  select={selectTrack}
-                  begin={begin}
-                  save={(items, msg) => update({ followUps: items }, msg)}
-                />
-              ) : undefined
-            }
-            watch={page === 6}
-            profile={p}
-            demo={!session}
-            today={today}
-            period={period}
-            setPeriod={setPeriod}
-            edit={edit}
-            feel={() => show('check')}
-            explore={() => {
-              setMinutes(5)
-              go(2)
-            }}
-          />
-        )}
-        {page === 1 && (
-          <Records
-            profile={p}
-            an={analysis}
-            metric={metric}
-            pick={pick}
-            edit={edit}
-            feel={() => show('check')}
-            remove={remove}
-            ingest={session ? () => show('import') : undefined}
-          />
-        )}
-        {page === 2 && (
-          <>
-            <div className="bar pageTitle">
-              <h1>活动探索</h1>
-              <button className="secondary" onClick={() => show('analysis')}>
-                <Settings2 />
-                推荐依据
-              </button>
-            </div>
-            <p className="hint">
-              {p.personalize
-                ? learned
-                  ? '已结合你在不同状态下的反馈调整顺序。'
-                  : '选一件想做的小事，记录体验后再来看看推荐的变化。'
-                : '个性化推荐已关闭。'}
-            </p>
-            <div className="row chips">
-              {[10, 3, 5].map((n) => (
-                <button key={n} aria-pressed={minutes === n} onClick={() => setMinutes(n)}>
-                  {n === 10 ? '全部活动' : n + ' 分钟以内'}
-                </button>
+              />
+            )}
+            {page === 1 && (
+              <Records
+                profile={p}
+                an={analysis}
+                metric={metric}
+                pick={pick}
+                edit={edit}
+                feel={() => show('check')}
+                remove={remove}
+                ingest={session ? () => show('import') : undefined}
+              />
+            )}
+            {page === 2 && (
+              <>
+                <div className="bar pageTitle">
+                  <h1>活动探索</h1>
+                  <button className="secondary" onClick={() => show('analysis')}>
+                    <Settings2 />
+                    推荐依据
+                  </button>
+                </div>
+                <p className="hint">
+                  {p.personalize
+                    ? learned
+                      ? '已结合你在不同状态下的反馈调整顺序。'
+                      : '选一件想做的小事，记录体验后再来看看推荐的变化。'
+                    : '个性化推荐已关闭。'}
+                </p>
+                <div className="row chips">
+                  {[10, 3, 5].map((n) => (
+                    <button key={n} aria-pressed={minutes === n} onClick={() => setMinutes(n)}>
+                      {n === 10 ? '全部活动' : n + ' 分钟以内'}
+                    </button>
+                  ))}
+                </div>
+                <ActivityList list={options} select={show} />
+              </>
+            )}
+            {page === 3 && (
+              <Safety
+                key={mode}
+                events={p.events}
+                autoEscalate={p.auto}
+                clearEvents={() => {
+                  if (confirm('清空此档案的所有演练记录？复测记录不受影响。'))
+                    void update({ events: [] }, '演练记录已清空')
+                }}
+                onEvent={(title) => {
+                  const time = now()
+                  void persist((old) => ({
+                    ...old,
+                    events: [{ title, time }, ...old.events].slice(0, 100),
+                  }))
+                }}
+              />
+            )}
+            {page === 4 &&
+              (session ? (
+                <Health profile={p} username={session.user.username} save={update} open={show} />
+              ) : (
+                <SignIn accepted={accepted} />
               ))}
-            </div>
-            <ActivityList list={options} select={show} />
-          </>
-        )}
-        {page === 3 && (
-          <Safety
-            key={mode}
-            events={p.events}
-            autoEscalate={p.auto}
-            clearEvents={() => {
-              if (confirm('清空此档案的所有演练记录？复测记录不受影响。'))
-                void update({ events: [] }, '演练记录已清空')
-            }}
-            onEvent={(title) => {
-              const time = now()
-              void persist((old) => ({ ...old, events: [{ title, time }, ...old.events].slice(0, 100) }))
-            }}
-          />
-        )}
-        {page === 4 &&
-          (session ? (
-            <Health profile={p} username={session.user.username} save={update} open={show} />
-          ) : (
-            <SignIn accepted={accepted} />
-          ))}
-      </main>
+          </main>
+        </>
+      )}
       {session && overlay === 'account' && (
         <AccountDialog session={session} accepted={accepted} close={close} />
       )}
@@ -613,7 +668,11 @@ function App({
   )
 }
 function Root() {
-  const [current, setCurrent] = useState<{ session: Session | null; message: string; version: number }>()
+  const [current, setCurrent] = useState<{
+    session: Session | null
+    message: string
+    version: number
+  }>()
   const [error, setError] = useState('')
   useEffect(() => {
     let alive = true
@@ -626,7 +685,7 @@ function Root() {
     window.addEventListener('storage', changed)
     window.addEventListener('pageshow', showPage)
     if (location.protocol === 'file:')
-      setError('此版本需要本机数据库。请回到解压后的目录，双击「启动知微守护.cmd」。')
+      setError('此版本需要本机数据库。请回到解压后的目录，双击「启动知痛拾趣.cmd」。')
     else
       currentSession()
         .then((session) => {
@@ -653,12 +712,17 @@ function Root() {
     )
   function accepted(session: Session | null, message: string) {
     announceSession()
-    if (!session) location.hash = 'today'
+    if (!session) location.hash = 'journey'
     setCurrent((old) => ({ session, message, version: (old?.version ?? 0) + 1 }))
     window.scrollTo(0, 0)
   }
   return (
-    <App key={current.version} session={current.session} accepted={accepted} welcome={current.message} />
+    <App
+      key={current.version}
+      session={current.session}
+      accepted={accepted}
+      welcome={current.message}
+    />
   )
 }
 createRoot(document.getElementById('root')!).render(<Root />)

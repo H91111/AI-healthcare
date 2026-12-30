@@ -7,8 +7,9 @@ const passwordKey = (password, salt) =>
   derive(password, salt, 64, { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 })
 const sessionHash = (token) => createHash('sha256').update(token).digest('hex')
 const lifetime = 7 * 24 * 60 * 60
+// Browsers share cookies across localhost ports, including the v0.4 service.
 const cookie = (token, seconds) =>
-  `zhiwei_session=${token}; Path=/api; HttpOnly; SameSite=Strict; Max-Age=${seconds}`
+  `zhitong_session=${token}; Path=/api; HttpOnly; SameSite=Strict; Max-Age=${seconds}`
 
 export class ClientError extends Error {
   constructor(status, message) {
@@ -18,7 +19,12 @@ export class ClientError extends Error {
 }
 
 function checkPassword(password) {
-  if (typeof password !== 'string' || password.length < 8 || password.length > 128 || !password.trim()) {
+  if (
+    typeof password !== 'string' ||
+    password.length < 8 ||
+    password.length > 128 ||
+    !password.trim()
+  ) {
     throw new ClientError(400, '请使用 8 至 128 位密码，不能全为空格。')
   }
 }
@@ -62,7 +68,9 @@ export function createApi(store) {
   const dummySalt = randomBytes(16)
 
   return async (route, body, req, res) => {
-    const token = (req.headers.cookie ?? '').match(/(?:^|;\s*)zhiwei_session=([a-f0-9]{64})(?:;|$)/)?.[1]
+    const token = (req.headers.cookie ?? '').match(
+      /(?:^|;\s*)zhitong_session=([a-f0-9]{64})(?:;|$)/,
+    )?.[1]
     const hash = sessionHash(token ?? '')
     const requireOwner = () => {
       const id = store.owner(hash)
@@ -162,7 +170,12 @@ export function createApi(store) {
         throw new ClientError(400, error.message || '档案格式不正确。')
       }
       return store.transaction(() => {
-        if (!store.replace(requireOwner(), revision, profile))
+        const id = requireOwner()
+        // A legacy tab can log in again, get a fresh revision, then silently
+        // discard fields it doesn't recognize when it sends a full snapshot.
+        if (body.clientVersion !== 5 && !profile.journey && store.read(id).profile.journey)
+          throw new ClientError(409, '当前页面版本过旧，请刷新后再试，以免丢失活动手记和康复计划。')
+        if (!store.replace(id, revision, profile))
           throw new ClientError(409, '档案在其他页面中已更新，请刷新后再试。')
         return { revision: revision + 1 }
       })

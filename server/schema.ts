@@ -1,7 +1,15 @@
-// One validation boundary for restored files and HTTP writes. Only type imports
-// so the packaged SQLite service can run with the Node runtime alone.
+// Shared by restored files and HTTP writes. Only dependency-free constants
+// may be imported at runtime in the portable SQLite service.
 import type { Profile, HealthInfo, Entry } from '../src/model.ts'
 import type { FollowUp, InitialReading, Retest } from '../src/followup.ts'
+import {
+  outcomes,
+  reasons,
+  wishes,
+  type CarePlan,
+  type Episode,
+  type Journey,
+} from '../src/journey/types.ts'
 
 export function createProfile(): Profile {
   return {
@@ -54,18 +62,19 @@ function oneOf<T extends string>(x: unknown, items: readonly T[], label: string)
   requireThat(typeof x === 'string' && items.includes(x as T), label + '选项无效')
   return x as T
 }
+function calendarDate(x: unknown, min = '2000-01-01'): x is string {
+  return (
+    typeof x === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(x) &&
+    x >= min &&
+    Number.isFinite(Date.parse(x)) &&
+    new Date(x).toISOString().slice(0, 10) === x
+  )
+}
 function day(x: unknown, label: string, min = '2000-01-01') {
   const d = new Date()
   const today = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
-  requireThat(
-    typeof x === 'string' &&
-      /^\d{4}-\d{2}-\d{2}$/.test(x) &&
-      x >= min &&
-      x <= today &&
-      Number.isFinite(Date.parse(x)) &&
-      new Date(x).toISOString().slice(0, 10) === x,
-    label + '应为有效日期，不能晚于今天',
-  )
+  requireThat(calendarDate(x, min) && x <= today, label + '应为有效日期，不能晚于今天')
   return x
 }
 function time(x: unknown) {
@@ -246,9 +255,167 @@ function followUps(input: unknown): FollowUp[] {
   })
 }
 
+function hhmm(value: unknown) {
+  requireThat(typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value), '时刻应为 HH:mm')
+  return value
+}
+
+function distinct<T>(values: T[], label: string) {
+  requireThat(new Set(values).size === values.length, label + '不能重复')
+  return values
+}
+
+function reasonList(value: unknown) {
+  const values = list(value, '影响因素', reasons.length).map((r) => oneOf(r, reasons, '影响因素'))
+  return distinct(values, '影响因素')
+}
+
+// Planned times are local wall-clock values. Capture one cutoff per request
+// and compare the separate UTC recording timestamps in UTC.
+function readJourney(input: unknown): Journey {
+  const data = obj(input, '兴趣与活动档案')
+  requireThat(!data.demo, '不能导入演示档案')
+  const clock = new Date()
+  const now = clock.toISOString()
+  const local = new Date(+clock - clock.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+  const interests = list(data.interests, '兴趣档案', 20).map((item) => {
+    const row = obj(item, '兴趣')
+    requireThat(!row.demo, '不能导入演示兴趣')
+    return {
+      name: text(row.name, '兴趣名称', 18),
+      goal: text(row.goal, '兴趣目标', 100, true),
+      wish: oneOf(row.wish, wishes, '参与意愿'),
+    }
+  })
+  distinct(
+    interests.map((item) => item.name),
+    '兴趣名称',
+  )
+
+  const episodes = list(data.episodes, '活动记录', 1000).map((item): Episode => {
+    const row = obj(item, '活动记录')
+    requireThat(!row.demo, '不能导入演示活动')
+    requireThat(
+      typeof row.id === 'string' &&
+        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(row.id),
+      '活动编号无效',
+    )
+    requireThat(calendarDate(row.day), '活动日期无效')
+    const entry: Episode = {
+      id: row.id.toLowerCase(),
+      activity: text(row.activity, '活动名称', 18),
+      day: row.day,
+      start: hhmm(row.start),
+      minutes: range(row.minutes, '计划时长', 1, 1440, true),
+      intent: oneOf(row.intent, ['想参加', '不确定', '不想参加'], '活动意愿'),
+      conflict: boolean(row.conflict),
+      outcome: oneOf(row.outcome, outcomes, '活动结果'),
+      feeling: oneOf(row.feeling, ['未知', '不适', '无不适'], '身体感受'),
+      note: text(row.note, '活动备注', 250, true),
+      reasons: reasonList(row.reasons),
+      createdAt: time(row.createdAt),
+      updatedAt: time(row.updatedAt),
+    }
+    requireThat(entry.createdAt <= entry.updatedAt && entry.updatedAt <= now, '活动录入或更新时间无效')
+    const participated = ['照常', '缩短', '换方式'].includes(entry.outcome)
+    const hasResult = participated || entry.outcome === '没去'
+    if (participated || entry.outcome === '未反馈') {
+      requireThat(entry.day + 'T' + entry.start <= local, '不能提前记录未来活动的参与结果')
+    }
+    if (!hasResult) {
+      requireThat(
+        !entry.reasons.length &&
+          entry.feeling === '未知' &&
+          row.actual === undefined &&
+          row.joy === undefined &&
+          row.again === undefined,
+        '待参加、未举行或未反馈的活动不能填写参与反馈',
+      )
+    }
+    if (row.actual !== undefined) {
+      entry.actual = range(row.actual, '实际时长', 0, 1440, true)
+      requireThat(entry.outcome !== '没去' || entry.actual === 0, '未参加的活动不能有实际时长')
+      requireThat(
+        entry.outcome !== '缩短' || entry.actual < entry.minutes,
+        '缩短后的时长应小于计划时长',
+      )
+    }
+    requireThat(
+      entry.feeling !== '无不适' || !entry.reasons.includes('当时不适'),
+      '无不适与当时不适不能同时选择',
+    )
+    if (row.pain !== undefined) {
+      const pain = obj(row.pain, '不适记录')
+      requireThat(entry.feeling === '不适', '不适记录与身体感受不一致')
+      requireThat(!pain.demo && pain.source === '手动', '个人档案仅支持手动记录，不能导入模拟手表数据')
+      entry.pain = {
+        site: text(pain.site, '不适部位', 24),
+        at: hhmm(pain.at),
+        detail: text(pain.detail, '不适详情', 250, true),
+        source: pain.source,
+      }
+      requireThat(entry.day + 'T' + entry.pain.at <= local, '不适时间不能晚于现在')
+      if (pain.intensity !== undefined)
+        entry.pain.intensity = range(pain.intensity, '强度', 0, 10, true)
+    }
+    if (row.joy !== undefined) entry.joy = range(row.joy, '乐趣评分', 1, 5, true)
+    if (row.again !== undefined) entry.again = oneOf(row.again, wishes, '后续意愿')
+    if (row.snapshot !== undefined) {
+      const snap = obj(row.snapshot, '分析快照')
+      requireThat(!snap.demo, '不能导入演示快照')
+      const at = time(snap.at)
+      requireThat(at <= entry.updatedAt, '分析快照晚于记录更新时间')
+      entry.snapshot = {
+        at,
+        hints: reasonList(snap.hints),
+        version: text(snap.version, '分析版本', 40),
+      }
+    }
+    return entry
+  })
+  distinct(
+    episodes.map((item) => item.id),
+    '活动编号',
+  )
+  const result: Journey = { interests, episodes }
+  if (data.care !== undefined) result.care = readCare(data.care, now, local)
+  return result
+}
+
+function readCare(input: unknown, now: string, local: string): CarePlan {
+  const row = obj(input, '康复计划')
+  requireThat(!row.demo, '不能导入演示计划')
+  requireThat(calendarDate(row.date), '康复日期无效')
+  const plan: CarePlan = {
+    date: row.date,
+    task: text(row.task, '康复任务', 250),
+    limits: text(row.limits, '活动限制', 250),
+    stop: text(row.stop, '停止条件', 250),
+    feedback: text(row.feedback, '执行反馈', 250, true),
+    slots: distinct(list(row.slots, '允许时段', 2).map(hhmm), '允许时段'),
+    busy: distinct(list(row.busy, '冲突时段', 2).map(hhmm), '冲突时段'),
+    status: oneOf(row.status, ['待安排', '已安排', '已完成', '已暂停'], '计划状态'),
+    updatedAt: time(row.updatedAt),
+  }
+  requireThat(plan.updatedAt <= now, '计划更新时间不能晚于现在')
+  requireThat(plan.slots.length, '至少填写一个允许时段')
+  requireThat(
+    plan.busy.every((slot) => plan.slots.includes(slot)),
+    '冲突标记只能用于允许时段',
+  )
+  if (row.selected !== undefined) {
+    const selected = hhmm(row.selected)
+    requireThat(plan.status !== '待安排', '待安排的计划不应有选定时段')
+    requireThat(plan.slots.includes(selected) && !plan.busy.includes(selected), '所选时段不可用')
+    requireThat(plan.status !== '已完成' || plan.date + 'T' + selected <= local, '不能提前完成康复任务')
+    plan.selected = selected
+  } else requireThat(plan.status === '待安排' || plan.status === '已暂停', '缺少选定时段')
+  return plan
+}
+
 export function validateProfile(value: unknown): Profile {
   const p = obj(value, '个人档案')
-  requireThat(p.mode === undefined || p.mode === 'personal', '不能将演示数据写入个人档案')
+  requireThat(!p.demo && (p.mode === undefined || p.mode === 'personal'), '不能将演示数据写入个人档案')
   const seen = new Set<string>()
   const days = list(p.days, '身体记录')
     .map((v, i) => {
@@ -326,6 +493,7 @@ export function validateProfile(value: unknown): Profile {
     moods,
     feedback,
     events,
+    ...(p.journey === undefined ? {} : { journey: readJourney(p.journey) }),
     ...(p.followUps === undefined ? {} : { followUps: followUps(p.followUps) }),
     auto: boolean(p.auto),
     personalize: boolean(p.personalize),

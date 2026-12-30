@@ -7,7 +7,7 @@ export function openStore(path) {
   const db = new DatabaseSync(path)
   db.exec('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 3000; PRAGMA secure_delete = ON;')
   const version = db.prepare('PRAGMA user_version').get().user_version
-  if (version > 1) {
+  if (version > 2) {
     db.close()
     throw new Error('数据库由更高版本的知微守护创建，请使用对应版本启动。')
   }
@@ -46,6 +46,22 @@ export function openStore(path) {
       COMMIT;
     `)
   }
+  // Keep v1 records untouched. The bump also stops older servers from opening
+  // the upgraded database and dropping the new fields on their next save.
+  if (version < 2) {
+    db.exec(`
+      BEGIN IMMEDIATE;
+      CREATE TABLE journey_episodes (
+        user_id TEXT NOT NULL REFERENCES profiles(user_id) ON DELETE CASCADE,
+        episode_id TEXT NOT NULL,
+        position INTEGER NOT NULL CHECK (position >= 0),
+        data TEXT NOT NULL CHECK (json_valid(data)),
+        PRIMARY KEY (user_id, episode_id)
+      ) STRICT;
+      PRAGMA user_version = 2;
+      COMMIT;
+    `)
+  }
   const stmt = (sql) => db.prepare(sql)
   const lookup = stmt('SELECT id, username, salt, password_hash FROM users WHERE username = ?')
   const account = stmt('SELECT id, username, salt, password_hash FROM users WHERE id = ?')
@@ -64,8 +80,28 @@ export function openStore(path) {
     'UPDATE daily_records SET rhr=?, sleep=?, steps=?, source=?, recorded=?, extra=? WHERE user_id=? AND date=?',
   )
   const forgetDay = stmt('DELETE FROM daily_records WHERE user_id = ? AND date = ?')
+  const episodes = stmt(
+    'SELECT episode_id, position, data FROM journey_episodes WHERE user_id = ? ORDER BY position',
+  )
+  const saveEpisode = stmt(`
+    INSERT INTO journey_episodes (user_id, episode_id, position, data) VALUES (?,?,?,?)
+    ON CONFLICT(user_id, episode_id) DO UPDATE SET position=excluded.position, data=excluded.data
+  `)
+  const forgetEpisode = stmt('DELETE FROM journey_episodes WHERE user_id = ? AND episode_id = ?')
 
-  // Keep compare-and-swap and the entire set of daily measurements atomic.
+  function replaceEpisodes(userId, entries) {
+    const prior = new Map(episodes.all(userId).map((row) => [row.episode_id, row]))
+    entries.forEach(({ id, ...fields }, index) => {
+      const existing = prior.get(id)
+      const data = JSON.stringify(fields)
+      if (existing?.position !== index || existing.data !== data)
+        saveEpisode.run(userId, id, index, data)
+      prior.delete(id)
+    })
+    for (const id of prior.keys()) forgetEpisode.run(userId, id)
+  }
+
+  // Profile, measurements and episodes share one revision and one transaction.
   function transaction(fn) {
     db.exec('BEGIN IMMEDIATE')
     try {
@@ -91,7 +127,7 @@ export function openStore(path) {
     },
     addAccount(id, username, salt, passwordHash, initial) {
       const { days, ...data } = initial
-      if (days.length) throw new Error('新账户必须使用空白档案')
+      if (days.length || data.journey?.episodes?.length) throw new Error('新账户必须使用空白档案')
       stmt('INSERT INTO users (id,username,salt,password_hash,created) VALUES (?,?,?,?,?)').run(
         id,
         username,
@@ -114,10 +150,20 @@ export function openStore(path) {
       const { username } = account.get(id)
       const { revision, data } = profile.get(id)
       const records = days.all(id).map(({ extra, ...day }) => ({ ...JSON.parse(extra), ...day }))
-      return { user: { id, username }, revision, profile: { ...JSON.parse(data), days: records } }
+      const details = JSON.parse(data)
+      if (details.journey) {
+        details.journey.episodes = episodes.all(id).map((row) => ({
+          id: row.episode_id,
+          ...JSON.parse(row.data),
+        }))
+      }
+      return { user: { id, username }, revision, profile: { ...details, days: records } }
     },
     replace(id, revision, { days: records, ...data }) {
+      const { episodes: entries = [], ...preferences } = data.journey ?? {}
+      if (data.journey) data.journey = preferences
       if (!change.run(JSON.stringify(data), Date.now(), id, revision).changes) return false
+      replaceEpisodes(id, entries)
       // Profiles arrive as full snapshots. Compare once inside the revision
       // transaction so preference changes never rewrite measurement history.
       const remaining = new Map(days.all(id).map((row) => [row.date, row]))
@@ -136,7 +182,14 @@ export function openStore(path) {
           continue
         }
         remaining.delete(date)
-        const previous = [prior.rhr, prior.sleep, prior.steps, prior.source, prior.recorded, prior.extra]
+        const previous = [
+          prior.rhr,
+          prior.sleep,
+          prior.steps,
+          prior.source,
+          prior.recorded,
+          prior.extra,
+        ]
         if (fields.some((value, i) => value !== previous[i])) editDay.run(...fields, id, date)
       }
       for (const date of remaining.keys()) forgetDay.run(id, date)

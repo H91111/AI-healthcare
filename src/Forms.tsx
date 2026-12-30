@@ -102,7 +102,8 @@ export function DayForm({
             hrv = number('hrv'),
             resp = number('resp')
           const sleep = h == null && m == null ? null : ((h ?? 0) * 60 + (m ?? 0)) / 60
-          if (!date || date < '2000-01-01' || date > dateKey()) return setError('请选择有效的记录日期。')
+          if (!date || date < '2000-01-01' || date > dateKey())
+            return setError('请选择有效的记录日期。')
           if ([rhr, sleep, steps, hrv, resp].every((value) => value == null))
             return setError('至少填写一项数据。')
           if (sleep != null && sleep > 24) return setError('睡眠时长不能超过 24 小时。')
@@ -223,7 +224,7 @@ export function Settings({
       </label>
       <label className="switch">
         <span>
-          个性化推荐<small>用兴趣、心情、精力和活动反馈调整排序</small>
+          个性化推荐<small>用兴趣与反馈调整推荐，启用手记对照、规则追问和下一步建议</small>
         </span>
         <input
           type="checkbox"
@@ -276,7 +277,7 @@ export function Settings({
             confirm(
               mode === 'demo'
                 ? '重新生成演示数据？'
-                : '确定清空此账户的资料、偏好、身体记录和全部反馈？此操作无法撤销，账户仍保留。',
+                : '确定清空账户的资料、活动手记、兴趣、康复安排、偏好、身体记录和全部反馈？此操作无法撤销，账户仍保留。',
             )
           )
             reset()

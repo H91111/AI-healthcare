@@ -47,6 +47,42 @@ const sample = {
   recorded: '2024-03-01T02:00:00.000Z',
 }
 
+test('v0.5 会话与旧版分离，旧标签页重新登录后也不能用完整快照误删活动手记', async (t) => {
+  const { api } = await start(t)
+  const a = await api('register', first)
+  assert.match(a.cookie, /^zhitong_session=/)
+  const legacy = a.cookie.replace('zhitong_session=', 'zhiwei_session=')
+  assert.deepEqual((await api('session', undefined, legacy)).data, { user: null })
+  const saved = {
+    ...a.data.profile,
+    journey: {
+      interests: [{ name: '篮球', goal: '与同学一起打球', wish: '还想参加' }],
+      episodes: [{
+        id: crypto.randomUUID(), activity: '篮球', day: sample.date, start: '17:00',
+        minutes: 50, intent: '想参加', conflict: false, outcome: '照常', actual: 50,
+        feeling: '无不适', reasons: [], note: '', createdAt: sample.recorded, updatedAt: sample.recorded,
+      }],
+    },
+  }
+  const userId = a.data.user.id
+  const write = { userId, revision: 0, clientVersion: 5, profile: saved }
+  assert.equal((await api('profile', write, a.cookie)).status, 200)
+  const reopened = await api('login', first, legacy)
+  const both = legacy + '; ' + reopened.cookie
+  assert.deepEqual(reopened.data.profile, saved)
+  const stripped = { userId, revision: reopened.data.revision, profile: a.data.profile }
+  const refused = await api('profile', stripped, both)
+  assert.equal(refused.status, 409)
+  assert.match(refused.data.error, /版本过旧/)
+  assert.deepEqual((await api('session', undefined, both)).data, reopened.data)
+  // The same request from an aware client represents a confirmed reset or
+  // restoration of a v0.4 backup. It must still obey the revision check.
+  const reset = { ...stripped, clientVersion: 5 }
+  assert.equal((await api('profile', { ...reset, revision: 0 }, both)).status, 409)
+  assert.equal((await api('profile', reset, both)).status, 200)
+  assert.deepEqual((await api('session', undefined, both)).data.profile, a.data.profile)
+})
+
 test('档案在重启后保留，不同账户数据隔离，旧版本和无效导入不能覆盖记录', async (t) => {
   const { api, restart } = await start(t)
   const a = await api('register', first)

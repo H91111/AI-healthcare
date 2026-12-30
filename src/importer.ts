@@ -194,8 +194,8 @@ export function parseBackup(text: string): Profile {
     throw new Error('文件不是有效的个人档案备份。')
   const { mode, version, exportedAt, ...profile } = data as Record<string, unknown>
   if (mode !== 'personal') throw new Error('仅支持个人模式的备份，不能恢复演示档案。')
-  if (version !== undefined && version !== 2 && version !== 3 && version !== 4)
-    throw new Error('暂不支持此备份版本，请使用 v0.1 至 v0.4 的个人备份。')
+  if (version !== undefined && version !== 2 && version !== 3 && version !== 4 && version !== 5)
+    throw new Error('暂不支持此备份版本，请使用 v0.1 至 v0.5 的个人备份。')
   return validateProfile(profile)
 }
 
