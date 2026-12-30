@@ -56,7 +56,7 @@ export function makeWriter(session: Session | null, demo: Profile) {
         version = result.revision
         current = profile
       } else {
-        localStorage.setItem('zhiwei.v3.demo', JSON.stringify(desired))
+        localStorage.setItem('zhiwei.v4.demo', JSON.stringify(desired))
         current = desired
       }
       return current

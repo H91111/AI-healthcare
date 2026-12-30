@@ -1,6 +1,7 @@
 // One validation boundary for restored files and HTTP writes. Only type imports
 // so the packaged SQLite service can run with the Node runtime alone.
 import type { Profile, HealthInfo, Entry } from '../src/model.ts'
+import type { FollowUp, InitialReading, Retest } from '../src/followup.ts'
 
 export function createProfile(): Profile {
   return {
@@ -118,6 +119,133 @@ function healthInfo(value: unknown): HealthInfo {
     ]
   return out
 }
+const trackedSignals = ['rhr', 'sleep', 'hrv', 'resp'] as const
+type TrackedSignal = InitialReading['key']
+const signalLimits = { rhr: [1, 400], sleep: [0, 24], hrv: [0.1, 1000], resp: [0.1, 150] }
+export function readingValue(key: TrackedSignal, value: unknown) {
+  if (key === 'hrv' || key === 'resp') return dailyDecimal(key, value)
+  if (key === 'rhr') return range(value, '静息心率', 1, 400, true)
+  return range(value, '睡眠时长', 0, 24)
+}
+
+function snapshot(raw: unknown, period: number): InitialReading {
+  const row = obj(raw, '跟踪初值')
+  const key = oneOf(row.key, trackedSignals, '跟踪指标')
+  const [min, max] = signalLimits[key]
+  const count = range(row.count, '基线样本数', 0, period, true)
+  const baseline = row.baseline === null ? null : range(row.baseline, '历史中位数', min, max)
+  requireThat(count < 3 === (baseline === null), '中位数与基线样本数不符')
+  // Tukey fences can be negative or greater than the upper limit for a measurement.
+  const low = row.low === null ? null : range(row.low, '下提示线', -1.5 * max, max)
+  const high = row.high === null ? null : range(row.high, '上提示线', min, 2.5 * max)
+  requireThat(
+    (low === null && high === null) ||
+      (count >= 7 &&
+        low !== null &&
+        high !== null &&
+        low < high &&
+        baseline !== null &&
+        baseline >= low - 0.01 &&
+        baseline <= high + 0.01),
+    '跟踪提示线和基线不一致',
+  )
+  return {
+    key,
+    value: readingValue(key, row.value),
+    source: oneOf(row.source, ['手动', '导入'] as const, '跟踪数据来源'),
+    recorded: time(row.recorded),
+    count,
+    baseline,
+    low,
+    high,
+  }
+}
+
+// A follow-up preserves the initial readings even after the corresponding day
+// has been edited or removed. Read only the declared fields from imported data.
+function followUps(input: unknown): FollowUp[] {
+  const now = new Date().toISOString()
+  const ids = new Set<string>()
+  const activeDays = new Set<string>()
+  function id(x: unknown) {
+    requireThat(
+      typeof x === 'string' &&
+        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(x),
+      '跟踪或复测编号无效',
+    )
+    const key = x.toLowerCase()
+    requireThat(!ids.has(key), '跟踪或复测编号重复')
+    ids.add(key)
+    return key
+  }
+  return list(input, '跟踪记录', 200).map((raw, i) => {
+    const row = obj(raw, '第 ' + (i + 1) + ' 组跟踪')
+    const period = row.period
+    requireThat(period === 14 || period === 28, '跟踪基线窗口应为 14 或 28 天')
+    const date = day(row.day, '跟踪日期')
+    const startedAt = time(row.startedAt)
+    requireThat(startedAt <= now, '开始跟踪时间不能晚于现在')
+    const initial = list(row.initial, '跟踪初值', 4).map((item) => snapshot(item, period))
+    const measured = new Set(initial.map((item) => item.key))
+    requireThat(initial.length > 0 && initial.length === measured.size, '跟踪初值不能为空或重复')
+    const result: FollowUp = {
+      id: id(row.id),
+      day: date,
+      period,
+      startedAt,
+      initial,
+      unusual: boolean(row.unusual),
+      retests: [],
+    }
+    if (row.closedAt !== undefined) {
+      const closedAt = time(row.closedAt)
+      requireThat(closedAt >= startedAt && closedAt <= now, '跟踪结束时间不正确')
+      requireThat(row.dueAt === undefined, '已结束的跟踪不能保留提醒')
+      result.closedAt = closedAt
+      result.outcome = oneOf(
+        row.outcome,
+        ['已完成核对', '已寻求专业帮助', '暂停跟踪'] as const,
+        '跟踪结果',
+      )
+    } else {
+      requireThat(row.outcome === undefined, '未结束的跟踪不能填写结果')
+      requireThat(!activeDays.has(date), date + ' 已有一组进行中的跟踪')
+      activeDays.add(date)
+      if (row.dueAt !== undefined) {
+        result.dueAt = time(row.dueAt)
+        requireThat(result.dueAt >= startedAt, '提醒时间不能早于开始跟踪时间')
+      }
+    }
+    result.retests = list(row.retests, '每组复测', 100).map((item): Retest => {
+      const test = obj(item, '复测记录')
+      const measuredAt = time(test.measuredAt)
+      const createdAt = time(test.createdAt)
+      requireThat(
+        measuredAt >= startedAt && measuredAt <= createdAt && createdAt <= (result.closedAt ?? now),
+        '复测时间必须在跟踪期间内且不晚于录入时间，不能使用未来记录',
+      )
+      const rawValues = obj(test.values, '复测读数')
+      const values: Retest['values'] = {}
+      for (const name of Object.keys(rawValues)) {
+        const key = oneOf(name, trackedSignals, '复测指标')
+        requireThat(measured.has(key), '复测指标必须有对应的跟踪初值')
+        values[key] = readingValue(key, rawValues[key])
+      }
+      requireThat(Object.keys(values).length > 0, '复测至少需要一项有效读数')
+      return {
+        id: id(test.id),
+        measuredAt,
+        createdAt,
+        values,
+        condition: oneOf(test.condition, ['相近条件', '条件不同', '不确定'] as const, '复测条件'),
+        feeling: oneOf(test.feeling, ['好一些', '差不多', '更不舒服', '未填写'] as const, '复测感受'),
+        note: text(test.note, '复测备注', 200, true),
+      }
+    })
+    return result
+  })
+}
+
 export function validateProfile(value: unknown): Profile {
   const p = obj(value, '个人档案')
   requireThat(p.mode === undefined || p.mode === 'personal', '不能将演示数据写入个人档案')
@@ -198,6 +326,7 @@ export function validateProfile(value: unknown): Profile {
     moods,
     feedback,
     events,
+    ...(p.followUps === undefined ? {} : { followUps: followUps(p.followUps) }),
     auto: boolean(p.auto),
     personalize: boolean(p.personalize),
   }

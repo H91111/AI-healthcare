@@ -241,7 +241,7 @@ export function AccountDialog({
 }
 export function backup(profile: Profile) {
   const link = document.createElement('a')
-  const file = JSON.stringify({ mode: 'personal', version: 3, exportedAt: now(), ...profile })
+  const file = JSON.stringify({ ...profile, mode: 'personal', version: 4, exportedAt: now() })
   link.href = URL.createObjectURL(new Blob([file], { type: 'application/json' }))
   link.download = '知微守护-个人备份-' + dateKey() + '.json'
   link.click()
@@ -255,7 +255,7 @@ export function BackupDialog({ profile, close }: { profile: Profile; close: () =
         <FileJson />
         <span>
           <b>完整备份 · JSON</b>
-          <small>包含健康档案、偏好与全部记录，可用于恢复。</small>
+          <small>包含健康档案、偏好、跟踪复测和演练等全部记录，可用于恢复。</small>
         </span>
         <ChevronRight />
       </button>
@@ -265,7 +265,7 @@ export function BackupDialog({ profile, close }: { profile: Profile; close: () =
           <b>身体数据 · CSV</b>
           <small>
             {profile.days.length
-              ? '导出 ' + profile.days.length + ' 天的身体指标，含 HRV 和静息呼吸频率。'
+              ? '导出 ' + profile.days.length + ' 天的身体指标，不含单独保存的复测记录。'
               : '还没有身体数据可导出。'}
           </small>
         </span>

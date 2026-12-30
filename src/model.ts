@@ -37,6 +37,7 @@ export type HealthInfo = {
 export type MoodEntry = CheckIn & { day: string; time: string; note: string; demo?: boolean }
 export type Response = Feedback & { time: string; context?: CheckIn }
 export type Profile = {
+  followUps?: import('./followup.ts').FollowUp[]
   health?: HealthInfo
   name: string
   days: Entry[]
@@ -100,8 +101,10 @@ export const scale = {
   energy: ['很累', '偏低', '一般', '充足', '很充沛'],
 }
 export function sleepText(hours: number) {
-  const min = Math.round(hours * 60)
-  return Math.floor(min / 60) + ' 小时 ' + (min % 60) + ' 分'
+  // A lower statistical fence can fall below zero even when all readings are valid.
+  const minutes = Math.round(hours * 60)
+  const min = Math.abs(minutes)
+  return (minutes < 0 ? '−' : '') + Math.floor(min / 60) + ' 小时 ' + (min % 60) + ' 分'
 }
 export function format(v: number | null | undefined, k: Exclude<keyof Day, 'date'>) {
   if (v == null) return '未记录'

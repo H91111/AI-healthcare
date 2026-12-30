@@ -167,6 +167,79 @@ test('v0.2 日记录可原样重开，新增及单独更新 HRV、呼吸频率�
   assert.deepEqual(await read(b), [otherAccount])
 })
 
+test('复测不覆盖初值，旧日数据删除后跟踪仍可重启读取，同日不同账户互不影响', async (t) => {
+  const { api, restart } = await start(t)
+  const a = await api('register', first)
+  const b = await api('register', second)
+  const save = (account, revision, profile) =>
+    api('profile', { userId: account.data.user.id, revision, profile }, account.cookie)
+  const read = async (account) => (await api('session', undefined, account.cookie)).data
+  const old = { ...a.data.profile, days: [sample] }
+  assert.equal((await save(a, 0, old)).status, 200)
+  await restart()
+  assert.deepEqual((await read(a)).profile, old)
+  const group = {
+    id: crypto.randomUUID(),
+    day: sample.date,
+    period: 14,
+    startedAt: '2024-03-01T04:00:00.000Z',
+    initial: [
+      {
+        key: 'rhr',
+        value: sample.rhr,
+        source: sample.source,
+        recorded: sample.recorded,
+        count: 7,
+        baseline: 60,
+        low: 54,
+        high: 65,
+      },
+    ],
+    unusual: false,
+    retests: [],
+    dueAt: '2024-03-01T05:00:00.000Z',
+  }
+  const open = { ...old, followUps: [group] }
+  const other = {
+    ...b.data.profile,
+    followUps: [{ ...group, id: crypto.randomUUID(), initial: [{ ...group.initial[0], value: 66 }] }],
+  }
+  assert.equal((await save(a, 1, open)).status, 200)
+  assert.equal((await save(b, 0, other)).status, 200)
+  const testReading = {
+    id: crypto.randomUUID(),
+    measuredAt: '2024-03-01T05:01:00.000Z',
+    createdAt: '2024-03-01T05:02:00.000Z',
+    condition: '相近条件',
+    feeling: '差不多',
+    note: '同一设备',
+    values: { rhr: 63 },
+  }
+  const repeated = { ...group, retests: [testReading] }
+  const saved = { ...old, followUps: [repeated] }
+  assert.equal((await save(a, 2, saved)).status, 200)
+  assert.deepEqual((await read(a)).profile, saved)
+  const fake = { ...repeated, initial: [{ ...group.initial[0], source: '演示' }] }
+  assert.equal((await save(a, 3, { ...saved, followUps: [fake] })).status, 400)
+  assert.equal((await save(a, 1, open)).status, 409)
+  assert.deepEqual((await read(a)).profile, saved)
+  const { dueAt, ...finished } = repeated
+  const closed = {
+    ...old,
+    days: [],
+    followUps: [{ ...finished, closedAt: '2024-03-01T05:12:00.000Z', outcome: '已完成核对' }],
+  }
+  assert.equal((await save(a, 3, closed)).status, 200)
+  await restart()
+  assert.deepEqual((await read(a)).profile, closed)
+  assert.deepEqual((await read(b)).profile, other)
+  const cleared = { ...closed, followUps: [] }
+  assert.equal((await save(a, 4, cleared)).status, 200)
+  await restart()
+  assert.deepEqual((await read(a)).profile, cleared)
+  assert.deepEqual((await read(b)).profile, other)
+})
+
 test('只修改偏好不会重写日记录，混合保存只写入变更日期', async (t) => {
   const { api, dbPath } = await start(t)
   const { cookie, data } = await api('register', first)

@@ -12,10 +12,15 @@ import {
   Signal,
   SignalZero,
   ChevronDown,
+  ShieldCheck,
+  FastForward,
+  RefreshCw,
 } from 'lucide-react'
 import { assess, type Report, type Period } from './insight'
 import { frameCount, receive, sampleStream, type Frame, type Scenario } from './wearable'
-import type { CheckIn } from './engine'
+import type { CheckIn, Day } from './engine'
+import { compareRetest, retestFrames, retestLength, retestSpeed, type RetestScript } from './watchRetest'
+import './watchRetest.css'
 
 const modes = [
   ['calm', '日常静息', '在安静状态下观察心率与呼吸的自然波动。'],
@@ -157,6 +162,157 @@ function Face({ frames, steps }: { frames: Frame[]; steps?: number | null }) {
     </div>
   )
 }
+function lineStatus(row: Report['rows']['rhr']) {
+  if (!row.band || row.band.spread <= 1e-9) return '暂无提示线'
+  return row.direction === 'high' ? '高于提示线' : row.direction === 'low' ? '低于提示线' : '未越线'
+}
+
+function RetestPanel({
+  first,
+  report,
+  history,
+  at,
+  close,
+}: {
+  first: Day
+  report: Report
+  history: Day[]
+  at: string
+  close: () => void
+}) {
+  const [script, setScript] = useState<RetestScript>()
+  const [index, advance] = useState(0)
+  const busy = !!script && index < retestLength
+  const frames = useMemo(
+    () => (script && first.steps != null ? retestFrames(script, first.steps) : []),
+    [script, first.steps],
+  )
+  const { count, comparison } = useMemo(
+    () => compareRetest(history, first, report.period, frames.slice(0, index)),
+    [history, first, report.period, frames, index],
+  )
+  useEffect(() => {
+    if (!busy) return
+    const timer = window.setInterval(
+      () => advance((n) => Math.min(n + 1, retestLength)),
+      1000 / retestSpeed,
+    )
+    return () => window.clearInterval(timer)
+  }, [busy])
+  const high = report.rows.rhr.direction === 'high' || report.rows.resp.direction === 'high'
+  const options: [RetestScript, string][] = [
+    ['usual', high ? '读数回落' : '接近基线'],
+    ['elevated', high ? '仍有偏离' : '读数升高'],
+    ['unstable', '信号不稳'],
+  ]
+  const finished = !!script && !busy
+  const lost = finished && !comparison
+  return (
+    <section className="wt-panel" aria-label="手表复测对照">
+      <div className="wt-heading">
+        <b>
+          <RefreshCw size={16} />
+          模拟复测
+        </b>
+        <button onClick={close}>结束复测</button>
+      </div>
+      <p>
+        已保留 {at} 的首测。选一段新信号，按 {retestSpeed} 倍速演示 {retestLength}{' '}
+        秒静息采集。两次均取有效静息读数的中位数，不写入档案。
+      </p>
+      <div className="wt-choices">
+        {options.map(([id, label]) => (
+          <button
+            key={id}
+            aria-pressed={script === id}
+            disabled={busy}
+            onClick={() => {
+              advance(0)
+              setScript(id)
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {script && (
+        <div className="wt-progress">
+          <div>
+            <span>
+              {frames[index - 1]?.at ?? '等待接收'} · 有效 {count} / {index} 帧
+            </span>
+            <progress aria-label="复测采集进度" max={retestLength} value={index} />
+          </div>
+          {busy ? (
+            <button onClick={() => advance(retestLength)}>
+              <FastForward size={15} />
+              快进到结果
+            </button>
+          ) : (
+            <button onClick={() => advance(0)}>
+              <RotateCcw size={15} />
+              重新复测
+            </button>
+          )}
+        </div>
+      )}
+      <div className="wt-pair">
+        {(['rhr', 'resp'] as const).map((k) => {
+          const row = report.rows[k],
+            next = comparison?.rows[k]
+          return (
+            <div className="wt-reading" key={k}>
+              <b>
+                {k === 'rhr' ? <Heart size={16} /> : <Wind size={16} />}
+                {k === 'rhr' ? '静息心率' : '静息呼吸频率'}
+                <small>次/分</small>
+              </b>
+              <div>
+                <div>
+                  <small>首测</small>
+                  <strong>{row.metric.value}</strong>
+                  <span data-alert={!!row.direction}>{lineStatus(row)}</span>
+                </div>
+                <span aria-hidden="true">→</span>
+                <div>
+                  <small>复测</small>
+                  <strong>{next?.metric.value ?? '—'}</strong>
+                  <span data-alert={!!next?.direction}>
+                    {next ? lineStatus(next) : lost ? '未取得读数' : busy ? '采集中' : '待采集'}
+                  </span>
+                </div>
+              </div>
+              <small>
+                {row.band && row.band.spread > 1e-9
+                  ? report.period +
+                    ' 天提示线约为 ' +
+                    Number(row.band.low.toFixed(2)) +
+                    ' 和 ' +
+                    Number(row.band.high.toFixed(2))
+                  : '基线不足，暂不判断偏离'}
+              </small>
+            </div>
+          )
+        })}
+      </div>
+      <p role="status" className={lost ? 'wt-lost' : undefined}>
+        {lost
+          ? '信号不稳，未获得有效复测结果。请选其他脚本重试。'
+          : finished
+            ? '两次比较沿用同一组模拟历史。下方分析保留首测结果，睡眠和 HRV 沿用前夜汇总。'
+            : '最近 12 秒至少需 8 个有效静息样本，且最后一帧必须有效。'}
+      </p>
+      <div className="wt-disclaimer">
+        <small>演练不会联系他人。真实紧急情况请直接联系当地急救服务，无需等待复测。</small>
+        <a href="#safety">
+          <ShieldCheck size={16} />
+          进入安全演练
+        </a>
+      </div>
+    </section>
+  )
+}
+
 export function Wearable({
   today,
   period,
@@ -173,6 +329,8 @@ export function Wearable({
   const [speed, setSpeed] = useState(1)
   const [metric, setMetric] = useState<'hr' | 'resp'>('hr')
   const [feeling, rate] = useState<number>()
+  const [reviewing, review] = useState(false)
+  useEffect(() => review(false), [today, period])
   const stream = useMemo(() => sampleStream(mode, today), [mode, today])
   const frames = stream.frames.slice(0, tick)
   const packet = frames.at(-1)
@@ -193,6 +351,7 @@ export function Wearable({
     }
   }, [play, done, speed])
   function seek(frame: number) {
+    review(false)
     mark(false)
     run(false)
     setTick(frame)
@@ -262,6 +421,7 @@ export function Wearable({
                 <button
                   className="primary"
                   onClick={() => {
+                    review(false)
                     mark(false)
                     if (done) {
                       setTick(0)
@@ -315,6 +475,33 @@ export function Wearable({
             <span>丢失 {lost}</span>
           </div>
         </div>
+        {reviewing && ready && packet ? (
+          <RetestPanel
+            first={day}
+            report={report}
+            history={stream.history}
+            at={packet.at}
+            close={() => review(false)}
+          />
+        ) : (
+          <div className="wt-start">
+            <small>
+              {ready ? '暂停主回放，用另一段合成信号对照首测。' : '等静息样本满足条件后可以复测。'}
+            </small>
+            <button
+              className="secondary"
+              disabled={!ready}
+              onClick={() => {
+                run(false)
+                mark(false)
+                review(true)
+              }}
+            >
+              <RefreshCw size={16} />
+              模拟复测
+            </button>
+          </div>
+        )}
         <details className="wr-notes">
           <summary>
             查看最近数据包和过滤条件

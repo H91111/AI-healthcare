@@ -43,14 +43,28 @@ import './accounts.css'
 import { Insights } from './Insights'
 import { explain, type Period } from './insight'
 import './insights.css'
+import { Tracking, TrackingNotice } from './Tracking'
+import { snapshot, type FollowUp } from './followup'
+import type { Entry } from './model'
+import type { Report } from './insight'
+import './tracking.css'
 
-const pages = ['今日概览', '健康记录', '活动探索', '安全守护', '我的档案', '状态分析', '模拟手表']
+const pages = [
+  '今日概览',
+  '健康记录',
+  '活动探索',
+  '安全守护',
+  '我的档案',
+  '状态分析',
+  '模拟手表',
+  '复测跟踪',
+]
 const icons = [House, ChartNoAxesColumn, Compass, ShieldCheck, UserRound, ScanHeart]
-const paths = ['today', 'records', 'explore', 'safety', 'profile', 'insights', 'watch']
+const paths = ['today', 'records', 'explore', 'safety', 'profile', 'insights', 'watch', 'tracking']
 const pageFromURL = () => Math.max(0, paths.indexOf(location.hash.slice(1)))
 function demoData(): Profile {
   try {
-    const raw = localStorage.getItem('zhiwei.v3.demo')
+    const raw = localStorage.getItem('zhiwei.v4.demo')
     if (raw) return JSON.parse(raw)
   } catch {
     /* Browsing without storage still permits viewing the sample. */
@@ -74,6 +88,7 @@ function App({
   const [write] = useState(() => makeWriter(session, p))
   const [page, setPage] = useState(pageFromURL)
   const [period, setPeriod] = useState<Period>(14)
+  const [trackId, selectTrack] = useState<string>()
   const [metric, pick] = useState<Key>('rhr')
   const [date, setDate] = useState(dateKey())
   const [today, setToday] = useState(dateKey())
@@ -186,13 +201,36 @@ function App({
     void persist(() => value, msg)
   }
   function whileSaving(event: React.SyntheticEvent) {
-    if (!pending.current) return
+    if (!pending.current || (event.target instanceof Element && event.target.closest('.safety'))) return
     event.preventDefault()
     event.stopPropagation()
   }
   function remove(key: 'days' | 'moods' | 'feedback', index: number) {
-    if (confirm('确认删除这条记录？相关分析和推荐将重新计算。'))
+    const hasCopy = key === 'days' && p.followUps?.some((item) => item.day === p.days[index]?.date)
+    if (
+      confirm(
+        hasCopy
+          ? '确认删除当天的身体记录？复测跟踪中另存的首测快照仍会保留，可在跟踪页单独删除。'
+          : '确认删除这条记录？相关分析和推荐将重新计算。',
+      )
+    )
       update({ [key]: p[key].filter((_, i) => i !== index) }, '记录已删除')
+  }
+  const tracking = p.followUps ?? []
+  function openTrack(id?: string) {
+    selectTrack(id)
+    go(7)
+  }
+  async function begin(entry: Entry, report: Report) {
+    const active = tracking.find((t) => t.day === entry.date && !t.closedAt)
+    if (active) return openTrack(active.id)
+    if (tracking.length >= 200) {
+      notify('已达 200 项，请先备份并整理跟踪记录')
+      return
+    }
+    const first = snapshot(entry, report)
+    if (await update({ followUps: [first, ...tracking] }, '已保留首测记录和当时的基线'))
+      openTrack(first.id)
   }
   const check = p.moods.findLast((item) => item.day === today)
   const state = check ? { mood: check.mood, energy: check.energy } : undefined
@@ -239,7 +277,7 @@ function App({
                   key={name}
                   className="row"
                   href={'#' + paths[i]}
-                  aria-current={page === i || (i === 5 && page === 6) ? 'page' : undefined}
+                  aria-current={page === i || (i === 5 && page >= 5) ? 'page' : undefined}
                   aria-label={name}
                 >
                   <Icon size={20} />
@@ -348,6 +386,7 @@ function App({
                 <ChevronRight size={17} />
               </button>
             </div>
+            <TrackingNotice items={tracking} open={openTrack} review={overview.review} />
             {session && !p.days.length && (
               <div className="firstImport bar">
                 <div>
@@ -381,8 +420,23 @@ function App({
             </footer>
           </>
         )}
-        {(page === 5 || page === 6) && (
+        {page >= 5 && (
           <Insights
+            begin={begin}
+            tracking={
+              page === 7 ? (
+                <Tracking
+                  profile={p}
+                  demo={!session}
+                  period={period}
+                  today={today}
+                  selected={trackId}
+                  select={selectTrack}
+                  begin={begin}
+                  save={(items, msg) => update({ followUps: items }, msg)}
+                />
+              ) : undefined
+            }
             watch={page === 6}
             profile={p}
             demo={!session}
@@ -440,6 +494,10 @@ function App({
             key={mode}
             events={p.events}
             autoEscalate={p.auto}
+            clearEvents={() => {
+              if (confirm('清空此档案的所有演练记录？复测记录不受影响。'))
+                void update({ events: [] }, '演练记录已清空')
+            }}
             onEvent={(title) => {
               const time = now()
               void persist((old) => ({ ...old, events: [{ title, time }, ...old.events].slice(0, 100) }))

@@ -8,6 +8,7 @@ import {
   ClipboardPenLine,
   Compass,
   HeartPulse,
+  ClipboardList,
   Info,
   ScanHeart,
   Sparkles,
@@ -29,6 +30,8 @@ import { Wearable } from './Wearable.tsx'
 import type { CheckIn } from './engine'
 
 type Props = {
+  begin: (entry: Entry, report: Report) => void
+  tracking?: React.ReactNode
   watch: boolean
   profile: Profile
   demo: boolean
@@ -464,6 +467,8 @@ function Result({
 }
 
 export function Insights({
+  begin,
+  tracking,
   watch,
   profile,
   demo,
@@ -479,6 +484,7 @@ export function Insights({
   const report = useMemo(() => assess(profile.days, day, period), [profile.days, day, period])
   const check = profile.moods.findLast((item) => item.day === day)
   const entry = profile.days.find((row) => row.date === day)
+  const following = profile.followUps?.some((item) => item.day === day && !item.closedAt)
   const last = profile.days.at(-1)?.date
   const [devicePeriod, deviceSet] = useState<Period>(14)
   const activePeriod = watch ? devicePeriod : period
@@ -492,9 +498,13 @@ export function Insights({
       <div className="bar ir-top">
         <h1>状态分析</h1>
         <div className="ir-switch">
-          <a href="#insights" aria-current={!watch ? 'page' : undefined}>
+          <a href="#insights" aria-current={!watch && !tracking ? 'page' : undefined}>
             <HeartPulse size={17} />
             日常分析
+          </a>
+          <a href="#tracking" aria-current={tracking ? 'page' : undefined}>
+            <ClipboardList size={17} />
+            复测跟踪
           </a>
           <a href="#watch" aria-current={watch ? 'page' : undefined}>
             <Watch size={17} />
@@ -502,89 +512,102 @@ export function Insights({
           </a>
         </div>
       </div>
-      <div className="bar ir-tools">
-        {watch ? (
-          <span className="ir-tag">
-            <span />
-            合成数据 · 不写入个人档案
-          </span>
-        ) : (
-          <div className="row ir-day">
-            <button
-              className="iconButton"
-              aria-label="前一天"
-              disabled={day <= '2000-01-01'}
-              onClick={() => visit(dayAt(day, -1))}
-            >
-              <ChevronLeft size={18} />
-            </button>
-            <input
-              type="date"
-              min="2000-01-01"
-              max={today}
-              value={day}
-              aria-label="分析日期"
-              onChange={(e) => {
-                if (e.target.value && e.currentTarget.validity.valid) select(e.target.value)
-              }}
-            />
-            <button
-              className="iconButton"
-              aria-label="后一天"
-              disabled={day >= today}
-              onClick={() => visit(dayAt(day, 1))}
-            >
-              <ChevronRight size={18} />
-            </button>
-            {day !== today ? (
-              <button className="ir-today" onClick={() => visit(today)}>
-                回今天
-              </button>
-            ) : null}
-            {demo && <span className="ir-tag">演示数据</span>}
-          </div>
-        )}
-        <div className="row ir-period">
-          <CalendarDays size={16} />
-          基线窗口
-          {([14, 28] as const).map((n) => (
-            <button key={n} onClick={() => pick(n)} aria-pressed={activePeriod === n}>
-              {n} 天
-            </button>
-          ))}
-        </div>
-      </div>
-      {watch ? (
-        <Wearable today={today} period={devicePeriod}>
-          {(r, feeling) => <Result report={r} check={feeling} watch />}
-        </Wearable>
-      ) : (
-        <Result report={report} entry={entry} check={check} visit={visit}>
-          <div className="row ir-actions">
-            <button className="primary" onClick={() => edit(day)}>
-              <ClipboardPenLine size={16} />
-              {entry ? '核对数据' : '录入数据'}
-            </button>
-            {day === today && (
-              <button className="secondary" onClick={feel}>
-                {check ? '更新感受' : '记录感受'}
-              </button>
-            )}
-            {!entry && last && last !== day ? (
-              <button className="ir-today" onClick={() => visit(last)}>
-                最近记录
-                <ArrowRight size={15} />
-              </button>
+      {tracking ?? (
+        <>
+          <div className="bar ir-tools">
+            {watch ? (
+              <span className="ir-tag">
+                <span />
+                合成数据 · 不写入个人档案
+              </span>
             ) : (
-              day === today && (
-                <button className="ir-today" onClick={explore}>
-                  <Compass size={15} />
-                  轻松活动
+              <div className="row ir-day">
+                <button
+                  className="iconButton"
+                  aria-label="前一天"
+                  disabled={day <= '2000-01-01'}
+                  onClick={() => visit(dayAt(day, -1))}
+                >
+                  <ChevronLeft size={18} />
                 </button>
-              )
+                <input
+                  type="date"
+                  min="2000-01-01"
+                  max={today}
+                  value={day}
+                  aria-label="分析日期"
+                  onChange={(e) => {
+                    if (e.target.value && e.currentTarget.validity.valid) select(e.target.value)
+                  }}
+                />
+                <button
+                  className="iconButton"
+                  aria-label="后一天"
+                  disabled={day >= today}
+                  onClick={() => visit(dayAt(day, 1))}
+                >
+                  <ChevronRight size={18} />
+                </button>
+                {day !== today ? (
+                  <button className="ir-today" onClick={() => visit(today)}>
+                    回今天
+                  </button>
+                ) : null}
+                {demo && <span className="ir-tag">演示数据</span>}
+              </div>
             )}
+            <div className="row ir-period">
+              <CalendarDays size={16} />
+              基线窗口
+              {([14, 28] as const).map((n) => (
+                <button key={n} onClick={() => pick(n)} aria-pressed={activePeriod === n}>
+                  {n} 天
+                </button>
+              ))}
+            </div>
           </div>
-        </Result>
+          {watch ? (
+            <Wearable today={today} period={devicePeriod}>
+              {(r, feeling) => <Result report={r} check={feeling} watch />}
+            </Wearable>
+          ) : (
+            <Result report={report} entry={entry} check={check} visit={visit}>
+              <div className="row ir-actions">
+                {entry && report.observed.length > 0 && (
+                  <button className="primary" onClick={() => begin(entry, report)}>
+                    <ClipboardList size={16} />
+                    {following ? '查看跟踪' : '开始跟踪'}
+                  </button>
+                )}
+                <button
+                  className={entry && report.observed.length ? 'secondary' : 'primary'}
+                  onClick={() => edit(day)}
+                >
+                  <ClipboardPenLine size={16} />
+                  {entry ? '核对数据' : '录入数据'}
+                </button>
+                {day === today && (
+                  <button className="secondary" onClick={feel}>
+                    {check ? '更新感受' : '记录感受'}
+                  </button>
+                )}
+                {!entry && last && last !== day ? (
+                  <button className="ir-today" onClick={() => visit(last)}>
+                    最近记录
+                    <ArrowRight size={15} />
+                  </button>
+                ) : (
+                  day === today && (
+                    <button className="ir-today" onClick={explore}>
+                      <Compass size={15} />
+                      轻松活动
+                    </button>
+                  )
+                )}
+              </div>
+            </Result>
+          )}
+        </>
       )}
     </div>
   )
