@@ -56,6 +56,7 @@ export type Episode = {
   }
   createdAt: string // ISO UTC
   updatedAt: string
+  trial?: { studyId: string; yes: Reason[]; no: Reason[]; at: string; invalid?: true }
   demo?: true
 }
 export type CarePlan = {
@@ -73,5 +74,6 @@ export type CarePlan = {
 export type Journey = {
   interests: Interest[]
   episodes: Episode[]
+  study?: { id: string; startedAt: string; paused: boolean }
   care?: CarePlan
 }

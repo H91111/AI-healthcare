@@ -75,9 +75,9 @@ const sigmoid = (value: number) => 1 / (1 + Math.exp(-value))
 
 // Minimize the average logistic loss + λ/2 ||w||². Bound the learning
 // rate using the trace of an upper bound on the Hessian. No intercept penalty.
-function fit(examples: Example[], query: number[], positive: number): number {
+export function fitLogistic(examples: Example[], positive: number) {
   const count = examples.length
-  const dims = query.length
+  const dims = examples[0].x.length
   const mean = new Float64Array(dims)
   for (const { x } of examples) for (let j = 0; j < dims; j++) mean[j] += x[j] / count
   let norm = 1 // intercept
@@ -109,7 +109,7 @@ function fit(examples: Example[], query: number[], positive: number): number {
     }
     if (largest < 1e-6) break
   }
-  return score(query)
+  return score
 }
 
 // Missing labels are never implicit negatives. Fit only the labels with
@@ -143,7 +143,7 @@ export function personalModel(item: Episode, episodes: Episode[], at: string): P
     }
     const negative = examples.length - positive
     if (examples.length < MIN_LABELS || Math.min(positive, negative) < MIN_PER_CLASS) continue
-    labels[reason] = { score: fit(examples, features, positive), positive, negative }
+    labels[reason] = { score: fitLogistic(examples, positive)(features), positive, negative }
   }
   return { features, labels }
 }

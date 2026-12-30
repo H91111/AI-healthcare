@@ -7,10 +7,9 @@ const passwordKey = (password, salt) =>
   derive(password, salt, 64, { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 })
 const sessionHash = (token) => createHash('sha256').update(token).digest('hex')
 const lifetime = 7 * 24 * 60 * 60
-// Browser cookies are shared across localhost ports. Never replace a v0.4
-// or v0.5 session when using the v0.6 server alongside an older installation.
+// Browser cookies are shared across localhost ports. Keep old installations isolated.
 const cookie = (token, seconds) =>
-  `zhitong_v6_session=${token}; Path=/api; HttpOnly; SameSite=Strict; Max-Age=${seconds}`
+  `zhitong_v7_session=${token}; Path=/api; HttpOnly; SameSite=Strict; Max-Age=${seconds}`
 
 export class ClientError extends Error {
   constructor(status, message) {
@@ -70,7 +69,7 @@ export function createApi(store) {
 
   return async (route, body, req, res) => {
     const token = (req.headers.cookie ?? '').match(
-      /(?:^|;\s*)zhitong_v6_session=([a-f0-9]{64})(?:;|$)/,
+      /(?:^|;\s*)zhitong_v7_session=([a-f0-9]{64})(?:;|$)/,
     )?.[1]
     const hash = sessionHash(token ?? '')
     const requireOwner = () => {
@@ -172,12 +171,11 @@ export function createApi(store) {
       }
       return store.transaction(() => {
         const id = requireOwner()
-        // v0.5 can preserve the journey container while silently stripping
-        // new labels and feature snapshots. A fresh revision isn't sufficient.
-        if (body.clientVersion !== 6 && store.read(id).profile.journey)
+        // An old page can strip consent and independent labels even with a fresh revision.
+        if (body.clientVersion !== 7 && (profile.journey || store.read(id).profile.journey))
           throw new ClientError(
             409,
-            '当前页面版本过旧，请刷新后再试，以免丢失手记、原因反馈或康复计划。',
+            '当前页面版本过旧，请刷新后再试，以免丢失手记、试用设置、原因反馈或康复计划。',
           )
         if (!store.replace(id, revision, profile))
           throw new ClientError(409, '档案在其他页面中已更新，请刷新后再试。')

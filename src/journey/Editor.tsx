@@ -5,6 +5,7 @@ import { now } from '../model'
 import { outcomes, wishes, type Episode, type Journey, type Outcome } from './types'
 import { freeze } from './attribution'
 import { AnswerPanel } from './AnswerPanel'
+import { reviseDraft, TrialCapture } from './TrialCapture'
 
 export const clock = (d = new Date()) =>
   [d.getHours(), d.getMinutes()].map((n) => String(n).padStart(2, '0')).join(':')
@@ -36,21 +37,27 @@ type EditorProps = {
   submit: (e: Episode) => Promise<boolean>
   today: string
   personalize: boolean
+  demo: boolean
 }
 
-export function Editor({ item, data, close, submit, today, personalize }: EditorProps) {
+type Step = 1 | 'trial' | 2
+
+export function Editor({ item, data, close, submit, today, personalize, demo }: EditorProps) {
   const [draft, set] = useState(item)
   const [err, warn] = useState('')
-  const [step, go] = useState(1)
+  const [step, go] = useState<Step>(1)
   const previous = data.episodes.find((v) => v.id === item.id)
   const top = useRef<HTMLFormElement>(null)
   const priorDraft = useRef<Episode | undefined>(undefined)
+  const seenFeedback = useRef(false)
+  const study = !demo && !item.demo && personalize && !data.study?.paused ? data.study : undefined
   const patch = (changes: Partial<Episode>) => {
-    set((s) => ({ ...s, ...changes }))
+    set((s) => reviseDraft(s, changes))
     warn('')
   }
   const { outcome: o, pain, feeling, reasons: chosen } = draft
-  function to(n: number) {
+  function to(n: Step) {
+    if (n === 2) seenFeedback.current = true
     go(n)
     warn('')
     top.current?.closest('dialog')?.scrollTo(0, 0)
@@ -60,6 +67,7 @@ export function Editor({ item, data, close, submit, today, personalize }: Editor
   }
   async function send(event: FormEvent) {
     event.preventDefault()
+    if (step === 'trial') return
     const activity = draft.activity.trim()
     if (!activity) return warn('请填写一项活动。')
     if (!previous && data.episodes.length >= 1000)
@@ -73,11 +81,24 @@ export function Editor({ item, data, close, submit, today, personalize }: Editor
       return warn('活动尚未开始，请选择“待参加”或更正时间。')
     const base = { ...draft, activity }
     if (step === 1 && known(o)) {
+      // Turning off suggestions stops new predictions. An existing independent
+      // response still needs its original snapshot when only a note is edited.
       const snapshot =
-        personalize && changed(o) ? freeze(base, data.episodes, now(), priorDraft.current) : undefined
+        personalize && changed(o)
+          ? freeze(base, data.episodes, now(), priorDraft.current)
+          : base.trial && !base.trial.invalid
+            ? base.snapshot
+            : undefined
       if (snapshot) priorDraft.current = { ...base, snapshot }
       patch({ ...base, snapshot })
-      to(2)
+      const independent =
+        study &&
+        snapshot?.first &&
+        !seenFeedback.current &&
+        !base.trial &&
+        (!previous || previous.outcome === '待参加') &&
+        Date.parse(base.createdAt) >= Date.parse(study.startedAt)
+      to(independent ? 'trial' : 2)
       return
     }
     if (
@@ -120,11 +141,30 @@ export function Editor({ item, data, close, submit, today, personalize }: Editor
   }
   return (
     <Dialog
-      title={(previous ? '编辑活动' : '记录活动') + (step === 2 ? ' · 感受与反馈' : '')}
+      title={
+        step === 'trial'
+          ? '试用反馈 · 先听你说'
+          : (previous ? '编辑活动' : '记录活动') + (step === 2 ? ' · 感受与反馈' : '')
+      }
       close={close}
     >
       <form ref={top} className="jt-form" onSubmit={send}>
-        {step === 1 ? (
+        {step === 'trial' ? (
+          <TrialCapture
+            activity={draft.activity}
+            outcome={o}
+            finish={(yes, no) => {
+              if (study) {
+                patch({
+                  trial: { studyId: study.id, yes, no, at: now() },
+                  reasons: yes,
+                  denied: no,
+                })
+              }
+              to(2)
+            }}
+          />
+        ) : step === 1 ? (
           <>
             <label>
               活动名称
@@ -397,27 +437,38 @@ export function Editor({ item, data, close, submit, today, personalize }: Editor
             <small>单次意愿只作为反馈，不会自动改写长期兴趣。</small>
           </>
         )}
+        {draft.trial && (
+          <small role="status">
+            {draft.trial.invalid
+              ? '计划或原因已更正，本次独立反馈已排除，手记仍可保存。'
+              : draft.trial.yes.length + draft.trial.no.length
+                ? '已保留独立反馈。可以更正计划和原因，更正后本次将退出试用验证。'
+                : '这次没有独立答案，仅保存手记，不计入试用验证。'}
+          </small>
+        )}
         {err && <div role="alert">{err}</div>}
-        <div className="jt-buttons">
-          {step === 2 && (
-            <button type="button" className="jt-btn" onClick={() => to(1)}>
-              <ChevronLeft />
-              上一步
-            </button>
-          )}
-          <button className="jt-btn jt-main" type="submit">
-            {step === 1 && known(o) ? (
-              <>
-                下一步
-                <ChevronRight />
-              </>
-            ) : o === '待参加' ? (
-              '保存计划'
-            ) : (
-              '保存记录'
+        {step !== 'trial' && (
+          <div className="jt-buttons">
+            {step === 2 && (
+              <button type="button" className="jt-btn" onClick={() => to(1)}>
+                <ChevronLeft />
+                上一步
+              </button>
             )}
-          </button>
-        </div>
+            <button className="jt-btn jt-main" type="submit">
+              {step === 1 && known(o) ? (
+                <>
+                  下一步
+                  <ChevronRight />
+                </>
+              ) : o === '待参加' ? (
+                '保存计划'
+              ) : (
+                '保存记录'
+              )}
+            </button>
+          </div>
+        )}
       </form>
     </Dialog>
   )

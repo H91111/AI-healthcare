@@ -100,6 +100,94 @@ test('v0.4 至 v0.6 备份可恢复，保留确认、排除、未答、原始快
   }
 })
 
+const study = { id: crypto.randomUUID(), startedAt: '2024-02-28T11:00:00.000Z', paused: false }
+const enrolled = {
+  ...analyzed,
+  snapshot: { ...analyzed.snapshot, features: [1, 0, 0, 1, 1, 0, 50 / 120, ...Array(13).fill(0)] },
+  trial: { studyId: study.id, yes: analyzed.reasons, no: analyzed.denied, at: stamp },
+}
+test('试用反馈随个人档案保存，恢复备份默认暂停，退出仅清除试用及答卷', () => {
+  const full = profile({ ...journal, study, episodes: [enrolled] })
+  const from = (version) => parseBackup(JSON.stringify({ ...full, mode: 'personal', version }))
+  assert.throws(() => from(6), /旧版备份/)
+  const restored = from(7)
+  assert.deepEqual(restored.journey, { ...full.journey, study: { ...study, paused: true } })
+  const store = openStore(':memory:')
+  try {
+    for (const id of ['a', 'b'])
+      store.addAccount(id, id, new Uint8Array(16), new Uint8Array(64), createProfile())
+    const save = (rev, data) => store.transaction(() => store.replace('a', rev, data))
+    assert.equal(save(0, full), true)
+    assert.deepEqual(store.read('a').profile.journey.episodes[0], enrolled)
+    assert.deepEqual(store.read('b').profile, createProfile())
+    assert.equal(save(1, restored), true)
+    assert.deepEqual(store.read('a').profile, restored)
+    const { trial, ...kept } = enrolled
+    const normal = profile({ ...journal, episodes: [kept] })
+    assert.equal(save(2, normal), true)
+    assert.deepEqual(store.read('a').profile, normal)
+    assert.equal(save(2, full), false)
+    assert.deepEqual(store.read('a').profile, normal)
+  } finally {
+    store.close()
+  }
+})
+
+test('独立自报仅限试用后新建的真实记录，明确标签需与快照、最终反馈和时间顺序一致', () => {
+  const read = (entry, config) =>
+    profile({ ...journal, study: config, episodes: [entry] }).journey.episodes[0]
+  assert.throws(() => read(enrolled), /试用编号/)
+  for (const change of [
+    { demo: true },
+    { id: 'invalid' },
+    { id: crypto.randomUUID() },
+    { startedAt: '2024-03-01T10:00:01Z' },
+    { startedAt: '2099-01-01T00:00:00Z' },
+    { paused: 1 },
+  ])
+    assert.throws(() => read(enrolled, { ...study, ...change }))
+  const { trial, snapshot } = enrolled
+  for (const change of [
+    { demo: true },
+    { yes: ['其他'] },
+    { no: ['其他'] },
+    { no: ['时间冲突'] },
+    { no: [] },
+    { no: ['兴趣变化', '兴趣变化'] },
+    { yes: [] },
+    { at: '2024-03-01T10:00:01Z' },
+    { at: '2024-03-01T09:59:59Z' },
+    { invalid: 'true' },
+  ])
+    assert.throws(() => read({ ...enrolled, trial: { ...trial, ...change } }, study))
+  for (const change of [
+    { first: false },
+    { features: Array(20).fill(0) },
+    { features: [1, 0, 0] },
+    { features: [...snapshot.features.slice(0, 19), -1.1] },
+    { hints: ['其他'] },
+  ])
+    assert.throws(() => read({ ...enrolled, snapshot: { ...snapshot, ...change } }, study))
+  assert.throws(() => read({ ...enrolled, snapshot: undefined }, study))
+  const later = '2024-03-01T10:00:01.000Z'
+  assert.throws(() =>
+    read({ ...enrolled, snapshot: { ...snapshot, at: later }, updatedAt: later }, study),
+  )
+  const skipped = {
+    ...enrolled,
+    reasons: [],
+    denied: [],
+    trial: { ...trial, yes: [], no: [] },
+  }
+  delete skipped.primary
+  assert.deepEqual(read(skipped, study), skipped)
+  const corrected = { ...episode, outcome: '照常', reasons: [], trial: { ...trial, invalid: true } }
+  delete corrected.snapshot
+  assert.deepEqual(read(corrected, study), corrected)
+  const extra = { ...enrolled, reasons: [...enrolled.reasons, '其他'] }
+  assert.deepEqual(read(extra, study), extra)
+})
+
 test('活动归因校验拒绝标签冲突、无效追问、异常特征与时序错误', () => {
   const read = (changes) => profile({ ...journal, episodes: [{ ...analyzed, ...changes }] })
   const invalid = [
@@ -236,7 +324,7 @@ test('旧库升级保留日记录与版本，同日活动按账户独立、顺�
   // Reproduce the exact v1 layout on this test's private, disposable fixture.
   db.exec('DROP TABLE journey_episodes; PRAGMA user_version = 1;')
   store = openStore(path)
-  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 2)
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 3)
   assert.deepEqual(store.read('a').profile, old)
   const first = { ...episode, id: crypto.randomUUID(), start: '10:00', note: '同日第二条' }
   const full = { ...old, journey: { ...journal, episodes: [episode, first] } }
@@ -250,7 +338,9 @@ test('旧库升级保留日记录与版本，同日活动按账户独立、顺�
   assert.equal(save('a', 2, reversed), true)
   assert.equal(save('a', 2, old), false)
   store.close()
+  db.exec('PRAGMA user_version = 2;')
   store = openStore(path)
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 3)
   assert.deepEqual(store.read('a').profile, reversed)
   assert.deepEqual(store.read('b').profile, profile(journal))
   db.exec(

@@ -1,0 +1,351 @@
+@media (min-width: 761px) {
+  .jt-header .jt-nav {
+    margin-left: 0;
+    gap: clamp(10px, calc(7vw - 45px), 34px);
+  }
+  .jt-header .jt-nav a {
+    white-space: nowrap;
+  }
+}
+@media (min-width: 761px) and (max-width: 920px) {
+  .jt-tools button:last-child span {
+    display: none;
+  }
+}
+@media (max-width: 389px) {
+  .jt-header .jt-nav {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    height: auto;
+    gap: 0;
+  }
+  .jt-header .jt-nav a {
+    height: 34px;
+    text-align: center;
+    font-size: 13px;
+  }
+  .jt-header .jt-nav a[aria-current]:after {
+    left: 25%;
+    right: 25%;
+  }
+  .jt-header > .jt-shell {
+    height: auto;
+    grid-template-rows: 56px auto;
+  }
+}
+.st-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+.st-tabs,
+.st-picker,
+.st-files,
+.st-banner,
+.st-page h2,
+.st-check,
+.st-guide summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.st-tabs {
+  width: fit-content;
+  background: #e8ede7;
+  border-radius: 14px;
+  padding: 4px;
+  gap: 0;
+}
+.st-tabs button {
+  border-radius: 11px;
+  padding: 9px 18px;
+  color: var(--sub);
+  font-weight: 600;
+}
+.st-tabs button[aria-pressed='true'] {
+  background: white;
+  box-shadow: 0 2px 6px #1c302914;
+  color: var(--main);
+}
+.st-page h2 {
+  font-size: 18px;
+  line-height: 1.5;
+  margin: 0;
+}
+.st-page h2 svg,
+.st-guide svg {
+  flex-shrink: 0;
+  color: var(--main);
+}
+.st-page p {
+  font-size: 14px;
+  line-height: 1.75;
+  color: #50655b;
+  margin: 10px 0;
+}
+.st-banner {
+  background: #e1f0e7;
+  padding: 22px 26px;
+  border-radius: 20px;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.st-banner > div:first-child {
+  flex: 1 1 420px;
+}
+.st-banner p:last-child,
+.st-stats p:last-child {
+  margin-bottom: 0;
+}
+.st-banner .jt-buttons,
+.st-files {
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+}
+.st-banner .jt-btn,
+.st-export .jt-btn {
+  font-size: 14px;
+  padding: 10px 14px;
+}
+.st-flag {
+  background: #fff6de;
+  color: #815214;
+  font-size: 13px;
+  padding: 8px 12px;
+  border-radius: 10px;
+}
+.st-report {
+  display: grid;
+  grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+  gap: 18px;
+}
+.st-report .jt-title span {
+  font-size: 13px;
+  color: var(--sub);
+}
+.st-split,
+.st-picker {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin: 17px 0;
+}
+.st-split > div {
+  padding: 14px;
+  background: #f4f7f3;
+  border-radius: 14px;
+  display: grid;
+  font-size: 13px;
+  color: var(--sub);
+}
+.st-split strong {
+  font-size: 29px;
+  color: var(--ink);
+  line-height: 1.35;
+  font-weight: 650;
+}
+.st-stats p + .jt-title {
+  margin: 24px 0 16px;
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+}
+.st-bar {
+  display: grid;
+  grid-template-columns: 76px 1fr 46px;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0;
+  font-size: 14px;
+}
+.st-bar b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.st-bar div {
+  height: 11px;
+  background: #eef1ec;
+  border-radius: 9px;
+  overflow: hidden;
+}
+.st-bar i {
+  height: 100%;
+  background: #83aa9b;
+  display: block;
+  border-radius: 9px;
+}
+.st-bar + .st-bar i {
+  background: #a49fc5;
+}
+.st-bar + .st-bar + .st-bar i {
+  background: #187460;
+}
+.st-picker button {
+  border-radius: 13px;
+  text-align: left;
+  padding: 12px;
+  border: 1px solid var(--line);
+  display: grid;
+  gap: 4px;
+}
+.st-picker small {
+  color: var(--sub);
+  font-size: 12px;
+}
+.st-picker button:hover,
+.st-picker button[aria-pressed='true'] {
+  background: #ecf7ef;
+  color: var(--main);
+  border-color: #58937e;
+}
+.st-detail {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.st-detail > strong {
+  color: var(--main);
+  font-weight: 600;
+  font-size: 14px;
+}
+.st-detail p {
+  font-size: 13px;
+  margin: 4px 0;
+}
+.st-detail table {
+  table-layout: fixed;
+  width: 100%;
+  font-size: 14px;
+  text-align: right;
+  margin-top: 9px;
+  font-variant-numeric: tabular-nums;
+  border-collapse: collapse;
+}
+.st-detail td,
+.st-detail th {
+  text-align: right;
+  border: none;
+  padding: 5px 7px;
+  font-weight: 500;
+}
+.st-detail tr > :first-child {
+  text-align: left;
+}
+.st-detail th {
+  color: var(--sub);
+  font-size: 13px;
+}
+.st-detail tr:nth-child(odd) {
+  background: #f5f8f4;
+}
+.st-guide {
+  padding: 16px 22px;
+}
+.st-guide summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.st-guide summary:after {
+  content: '＋';
+  margin-left: auto;
+}
+.st-guide[open] summary:after {
+  content: '−';
+}
+.st-enrol p {
+  max-width: 68em;
+  margin: 15px 0;
+}
+.st-check {
+  padding: 14px;
+  background: #f0f6f0;
+  border-radius: 12px;
+  margin-bottom: 18px;
+  font-size: 14px;
+}
+.st-check input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--main);
+  flex-shrink: 0;
+}
+.st-file {
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+}
+.st-file input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.st-file:focus-within {
+  outline: 2px solid var(--main);
+}
+.st-export pre {
+  white-space: pre-wrap;
+  max-height: 220px;
+  overflow: auto;
+  background: #f4f7f4;
+  border-radius: 12px;
+  padding: 14px;
+}
+.st-page .st-warning {
+  color: #924116;
+  background: #fff0e3;
+  padding: 9px;
+  margin: 0;
+  border-radius: 12px;
+}
+@media (max-width: 930px) {
+  .st-report {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 520px) {
+  .st-page,
+  .st-report {
+    gap: 12px;
+  }
+  .st-tabs {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .st-tabs button {
+    font-size: 14px;
+    padding: 9px 0;
+  }
+  .st-picker {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .st-picker button {
+    padding: 9px 7px;
+  }
+  .st-page h2 {
+    font-size: 16px;
+  }
+  .st-banner {
+    padding: 16px;
+    gap: 12px;
+  }
+  .st-banner .jt-btn,
+  .st-export .jt-btn {
+    font-size: 13px;
+    padding: 8px 9px;
+  }
+  .st-split > div {
+    padding: 10px;
+  }
+  .st-detail td,
+  .st-detail th {
+    padding: 5px 2px;
+    font-size: 12px;
+  }
+  .st-export .jt-title {
+    flex-wrap: wrap;
+  }
+}

@@ -194,9 +194,15 @@ export function parseBackup(text: string): Profile {
     throw new Error('文件不是有效的个人档案备份。')
   const { mode, version, exportedAt, ...profile } = data as Record<string, unknown>
   if (mode !== 'personal') throw new Error('仅支持个人模式的备份，不能恢复演示档案。')
-  if (version !== undefined && (typeof version !== 'number' || ![2, 3, 4, 5, 6].includes(version)))
-    throw new Error('暂不支持此备份版本，请使用 v0.1 至 v0.6 的个人备份。')
-  return validateProfile(profile)
+  if (version !== undefined && (typeof version !== 'number' || ![2, 3, 4, 5, 6, 7].includes(version)))
+    throw new Error('暂不支持此备份版本，请使用 v0.1 至 v0.7 的个人备份。')
+  const restored = validateProfile(profile)
+  if (restored.journey?.study) {
+    if (version !== 7) throw new Error('旧版备份不能包含试用设置或试用答卷。')
+    // A backup can predate withdrawal. Restoration must not silently opt the user back in.
+    restored.journey.study.paused = true
+  }
+  return restored
 }
 
 export function dailyCSV(days: Entry[]): string {

@@ -270,6 +270,65 @@ function reasonList(value: unknown) {
   return distinct(values, '影响因素')
 }
 
+const journeyId = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+function readStudy(input: unknown, now: string): NonNullable<Journey['study']> {
+  const row = obj(input, '试用设置')
+  requireThat(!row.demo, '不能导入演示试用')
+  requireThat(typeof row.id === 'string' && journeyId.test(row.id), '试用编号无效')
+  const startedAt = time(row.startedAt)
+  requireThat(startedAt <= now, '试用开始时间不能晚于现在')
+  return { id: row.id.toLowerCase(), startedAt, paused: boolean(row.paused) }
+}
+
+function readTrial(input: unknown, entry: Episode, study: Journey['study']): NonNullable<Episode['trial']> {
+  const row = obj(input, '试用反馈')
+  requireThat(!row.demo, '不能导入演示反馈')
+  requireThat(study && row.studyId === study.id, '试用反馈与当前试用编号不符')
+  const at = time(row.at)
+  requireThat(
+    study.startedAt <= entry.createdAt && entry.createdAt <= at && at <= entry.updatedAt,
+    '试用仅限同意后新建的记录，作答时间不得晚于保存时间',
+  )
+  const yes = reasonList(row.yes)
+  const no = reasonList(row.no)
+  requireThat(!yes.includes('其他') && !no.includes('其他'), '试用反馈仅支持六项指定因素')
+  requireThat(!yes.some((r) => no.includes(r)), '试用反馈不能重复确认和排除同一因素')
+  const result = { studyId: study.id, yes, no, at }
+  // A correction may remove the snapshot entirely (e.g. changed to "照常").
+  // Retain an explicit exclusion so editing again cannot create another first label.
+  if (row.invalid === true) return { ...result, invalid: true }
+  requireThat(row.invalid === undefined, '试用作废标记无效')
+  const snap = entry.snapshot
+  requireThat(
+    snap?.version === 'personal-v1' && snap.first === true && snap.at <= at,
+    '试用需要作答前冻结的首次分析快照',
+  )
+  const x = snap.features
+  requireThat(
+    x?.length === 20 && x.every((v) => Math.abs(v) <= 1) && !snap.hints.includes('其他'),
+    '试用快照特征或候选因素无效',
+  )
+  const plan = [
+    +(entry.outcome === '缩短'),
+    +(entry.outcome === '换方式'),
+    +(entry.outcome === '没去'),
+    +entry.conflict,
+    +(entry.intent === '想参加'),
+    +(entry.intent === '不想参加'),
+    Math.min(entry.minutes, 120) / 120,
+  ]
+  requireThat(plan.every((v, i) => v === x[i]), '试用计划与冻结快照不符，请将更正记录标记为作废')
+  requireThat(
+    reasons.every(
+      (r) =>
+        r === '其他' ||
+        (yes.includes(r) === entry.reasons.includes(r) && no.includes(r) === !!entry.denied?.includes(r)),
+    ),
+    '试用答案与最终标签不符，请将更正记录标记为作废',
+  )
+  return result
+}
+
 // Confirmation, explicit rejection and an unanswered question are different
 // observations. Preserve missing keys instead of turning them into negatives.
 function readAttribution(row: Record<string, unknown>, entry: Episode) {
@@ -365,6 +424,7 @@ function readJourney(input: unknown): Journey {
   requireThat(!data.demo, '不能导入演示档案')
   const clock = new Date()
   const now = clock.toISOString()
+  const study = data.study === undefined ? undefined : readStudy(data.study, now)
   const local = new Date(+clock - clock.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
   const interests = list(data.interests, '兴趣档案', 20).map((item) => {
     const row = obj(item, '兴趣')
@@ -383,11 +443,7 @@ function readJourney(input: unknown): Journey {
   const episodes = list(data.episodes, '活动记录', 1000).map((item): Episode => {
     const row = obj(item, '活动记录')
     requireThat(!row.demo, '不能导入演示活动')
-    requireThat(
-      typeof row.id === 'string' &&
-        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(row.id),
-      '活动编号无效',
-    )
+    requireThat(typeof row.id === 'string' && journeyId.test(row.id), '活动编号无效')
     requireThat(calendarDate(row.day), '活动日期无效')
     const entry: Episode = {
       id: row.id.toLowerCase(),
@@ -449,6 +505,7 @@ function readJourney(input: unknown): Journey {
     if (row.joy !== undefined) entry.joy = range(row.joy, '乐趣评分', 1, 5, true)
     if (row.again !== undefined) entry.again = oneOf(row.again, wishes, '后续意愿')
     readAttribution(row, entry)
+    if (row.trial !== undefined) entry.trial = readTrial(row.trial, entry, study)
     return entry
   })
   distinct(
@@ -456,6 +513,7 @@ function readJourney(input: unknown): Journey {
     '活动编号',
   )
   const result: Journey = { interests, episodes }
+  if (study) result.study = study
   if (data.care !== undefined) result.care = readCare(data.care, now, local)
   return result
 }

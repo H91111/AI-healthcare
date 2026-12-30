@@ -32,6 +32,8 @@ import './journey.css'
 import { Reasons } from './Reasons'
 import { freeze, isChange } from './attribution'
 import './reasons.css'
+import { Study } from './Study'
+import './study.css'
 
 function newSample(today: string) {
   const data = sampleJourney(today)
@@ -89,6 +91,7 @@ const tabs = [
   ['care', '康复安排'],
   ['visit', '就诊摘要'],
   ['reasons', '原因分析'],
+  ['study', '试用验证'],
 ]
 const grades: Record<Episode['outcome'], [string, string]> = {
   照常: ['#277b65', '照常参与'],
@@ -466,7 +469,7 @@ export function JourneyApp(props: Props) {
             知痛<span>·</span>拾趣
           </a>
           <div role="navigation" aria-label="活动导航" className="jt-nav">
-            {[0, 4, 1, 2, 3].map((i) => {
+            {[0, 4, 1, 2, 3, 5].map((i) => {
               const [path, text] = tabs[i]
               return (
                 <a key={path} href={'#' + path} aria-current={tab === i ? 'page' : undefined}>
@@ -508,7 +511,9 @@ export function JourneyApp(props: Props) {
               <h1>{tabs[tab][1]}</h1>
               {demo && <span>演示档案</span>}
             </div>
-            {tab === 4 ? (
+            {tab === 5 ? (
+              <Study {...props} />
+            ) : tab === 4 ? (
               <Reasons {...props} edit={edit} open={detail} />
             ) : tab === 1 ? (
               <Interests {...props} edit={edit} creating={creating} create={create} />
@@ -545,6 +550,7 @@ export function JourneyApp(props: Props) {
       {editing && (
         <Editor
           item={editing}
+          demo={demo}
           data={data}
           today={today}
           personalize={personalize}

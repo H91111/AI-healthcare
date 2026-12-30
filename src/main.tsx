@@ -64,6 +64,7 @@ const pages = [
   '康复安排',
   '就诊摘要',
   '原因分析',
+  '试用验证',
 ]
 const icons = [House, ChartNoAxesColumn, Compass, ShieldCheck, UserRound, ScanHeart]
 const paths = [
@@ -80,6 +81,7 @@ const paths = [
   'care',
   'visit',
   'reasons',
+  'study',
 ]
 const pageFromURL = () => {
   const index = paths.indexOf(location.hash.slice(1).split('/')[0])

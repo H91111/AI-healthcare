@@ -13,7 +13,7 @@ if (
   throw new Error('请在 Windows x64 上使用 Node.js 24 构建便携版。')
 
 const output = resolve('outputs')
-const base = '知痛·拾趣-v0.6'
+const base = '知痛·拾趣-v0.7'
 const portable = join(output, base + '-Windows')
 const start = '启动知痛拾趣.cmd'
 const common = [
@@ -22,6 +22,8 @@ const common = [
   'scripts/start.mjs',
   'docs/wrist-samples.md',
   'docs/model-v06.md',
+  'docs/model-v07.md',
+  'docs/trial-guide.md',
   'server/index.mjs',
   'server/storage.mjs',
   'server/api.mjs',

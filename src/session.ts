@@ -49,7 +49,7 @@ export function makeWriter(session: Session | null, demo: Profile) {
       if (session) {
         const profile = validateProfile(desired)
         const result = await request<{ revision: number }>('profile', {
-          clientVersion: 6,
+          clientVersion: 7,
           userId: session.user.id,
           revision: version,
           profile,

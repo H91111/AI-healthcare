@@ -47,18 +47,18 @@ const sample = {
   recorded: '2024-03-01T02:00:00.000Z',
 }
 
-test('v0.6 会话与 v0.4、v0.5 分离，旧标签页重新登录后也不能误删活动手记或原因反馈', async (t) => {
+test('v0.7 会话与 v0.4–v0.6 分离，旧标签页重新登录后也不能误删试用、活动手记或原因反馈', async (t) => {
   const { api } = await start(t)
   const a = await api('register', first)
-  assert.match(a.cookie, /^zhitong_v6_session=/)
-  const legacy =
-    a.cookie.replace('zhitong_v6_session=', 'zhiwei_session=') +
-    '; ' +
-    a.cookie.replace('zhitong_v6_session=', 'zhitong_session=')
+  assert.match(a.cookie, /^zhitong_v7_session=/)
+  const legacy = ['zhiwei_session=', 'zhitong_session=', 'zhitong_v6_session=']
+    .map((key) => a.cookie.replace('zhitong_v7_session=', key))
+    .join('; ')
   assert.deepEqual((await api('session', undefined, legacy)).data, { user: null })
   const saved = {
     ...a.data.profile,
     journey: {
+      study: { id: crypto.randomUUID(), startedAt: sample.recorded, paused: false },
       interests: [{ name: '篮球', goal: '与同学一起打球', wish: '还想参加' }],
       episodes: [
         {
@@ -93,7 +93,7 @@ test('v0.6 会话与 v0.4、v0.5 分离，旧标签页重新登录后也不能�
     },
   }
   const userId = a.data.user.id
-  const write = { userId, revision: 0, clientVersion: 6, profile: saved }
+  const write = { userId, revision: 0, clientVersion: 7, profile: saved }
   assert.equal((await api('profile', write, a.cookie)).status, 200)
   const reopened = await api('login', first, legacy)
   const both = legacy + '; ' + reopened.cookie
@@ -103,6 +103,9 @@ test('v0.6 会话与 v0.4、v0.5 分离，旧标签页重新登录后也不能�
   assert.equal(refused.status, 409)
   assert.match(refused.data.error, /版本过旧/)
   const old = structuredClone(saved)
+  delete old.journey.study
+  const v6 = { ...stripped, profile: old, clientVersion: 6 }
+  assert.equal((await api('profile', v6, both)).status, 409)
   const entry = old.journey.episodes[0]
   delete entry.denied
   delete entry.primary
@@ -113,7 +116,7 @@ test('v0.6 会话与 v0.4、v0.5 分离，旧标签页重新登录后也不能�
   assert.deepEqual((await api('session', undefined, both)).data, reopened.data)
   // The same request from an aware client represents a confirmed reset or
   // restoration of a v0.4 backup. It must still obey the revision check.
-  const reset = { ...stripped, clientVersion: 6 }
+  const reset = { ...stripped, clientVersion: 7 }
   assert.equal((await api('profile', { ...reset, revision: 0 }, both)).status, 409)
   assert.equal((await api('profile', reset, both)).status, 200)
   assert.deepEqual((await api('session', undefined, both)).data.profile, a.data.profile)
