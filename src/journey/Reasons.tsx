@@ -38,13 +38,13 @@ import { worryExplanation } from './worry'
 import { matches } from './logic'
 
 const colors: Record<Reason, string> = {
-  当时不适: '#ce6742',
-  担心再痛: '#9177bb',
-  时间冲突: '#25826d',
-  兴趣变化: '#b98018',
-  场地或同伴: '#4381a8',
-  情绪或精力: '#a85976',
-  其他: '#6b7873',
+  当时不适: '#222222',
+  担心再痛: '#585858',
+  时间冲突: '#373737',
+  兴趣变化: '#737373',
+  场地或同伴: '#888888',
+  情绪或精力: '#4b4b4b',
+  其他: '#9a9a9a',
 }
 const byTime = (a: Episode, b: Episode) =>
   (b.day + b.start).localeCompare(a.day + a.start) || b.createdAt.localeCompare(a.createdAt)
@@ -431,6 +431,10 @@ export function Reasons({ data, today, demo, personalize, edit, open, settings, 
   return (
     <div className="ra-root">
       <div className="ra-bar">
+        <div className="jt-page">
+          <h1>原因分析</h1>
+          {demo && <span>演示档案</span>}
+        </div>
         <div className="ra-mode">
           <button aria-pressed={!lab && !learn} onClick={() => switchPanel('review')}>
             <History />
@@ -648,7 +652,7 @@ export function Reasons({ data, today, demo, personalize, edit, open, settings, 
               <section className="jt-panel" id="ra-evidence">
                 <div className="ra-between">
                   <h2>这次为什么改了计划？</h2>
-                  <Sparkles size={21} color="#22735d" />
+                  <Sparkles size={21} color="#151515" />
                 </div>
                 {selected ? (
                   <ReadBack

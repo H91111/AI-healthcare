@@ -373,12 +373,12 @@ export default function Safety({ onEvent, events, autoEscalate, clearEvents }: P
               preserveAspectRatio="none"
             >
               {[0, 48, 96, 144].map((v) => (
-                <line key={v} x1="0" x2="600" y1={v} y2={v} stroke="#e8e6f2" strokeDasharray="5 5" />
+                <line key={v} x1="0" x2="600" y1={v} y2={v} stroke="#dedede" strokeDasharray="5 5" />
               ))}
               <polyline
                 points={points.join(' ')}
                 fill="none"
-                stroke={sample === null ? '#956bf4' : '#ded8ec'}
+                stroke={sample === null ? '#212121' : '#afafaf'}
                 strokeWidth="2"
               />
               {sample !== null && (
@@ -386,11 +386,11 @@ export default function Safety({ onEvent, events, autoEscalate, clearEvents }: P
                   <polyline
                     points={points.slice(0, index + 1).join(' ')}
                     fill="none"
-                    stroke="#7949e9"
+                    stroke="#181818"
                     strokeWidth="2.2"
                   />
-                  <line x1={progress} x2={progress} y1={0} y2={144} stroke="#7949e9" />
-                  <circle cx={progress} cy={y(trace.values[index])} r="4" fill="#7949e9" />
+                  <line x1={progress} x2={progress} y1={0} y2={144} stroke="#181818" />
+                  <circle cx={progress} cy={y(trace.values[index])} r="4" fill="#181818" />
                 </>
               )}
             </svg>
@@ -457,7 +457,7 @@ export default function Safety({ onEvent, events, autoEscalate, clearEvents }: P
             <div className="sf-strap" />
             <div className="sf-frame">
               <div className={'sf-screen' + (confirming ? ' sf-alarm' : '')}>
-                <small>知微 · 演练</small>
+                <small>奶蛙 · 演练</small>
                 <WatchIcon size={confirming ? 25 : 34} />
                 <strong>{paused ? '已暂停' : labels[phase]}</strong>
                 {paused ? (

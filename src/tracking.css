@@ -4,9 +4,9 @@
   text-align: left;
   border-radius: 16px;
   padding: 15px 19px;
-  background: #f1edff;
-  color: #603abb;
-  border: 1px solid #e2d9fa;
+  background: var(--mist);
+  color: var(--ink-mid);
+  border: 1px solid var(--rule);
 }
 .ft-notice span {
   flex: 1;
@@ -20,13 +20,13 @@
   margin-top: 3px;
 }
 .ft-notice:hover {
-  border-color: #bcaae8;
+  border-color: #c5c5c5;
 }
 .ft-notice.ft-due,
 .ft-badge[data-due='true'] {
-  background: #fff2df;
-  border-color: #fed9a0;
-  color: #975019;
+  background: var(--mist);
+  border-color: var(--rule);
+  color: var(--ink-mid);
 }
 .ft-lead {
   flex-wrap: wrap;
@@ -60,8 +60,8 @@
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  color: #90502a;
-  background: #fff5eb;
+  color: var(--ink-mid);
+  background: var(--mist);
   padding: 11px 14px;
   border-radius: 13px;
   font-size: 13px;
@@ -96,7 +96,7 @@
 .ft-choices {
   display: flex;
   gap: 4px;
-  background: #f3f3fa;
+  background: var(--mist);
   border-radius: 12px;
   padding: 4px;
 }
@@ -106,13 +106,13 @@
   flex: 1;
   font-size: 14px;
   border-radius: 9px;
-  color: #63617a;
+  color: var(--ink-soft);
 }
 .ft-tabs button[aria-pressed='true'],
 .ft-choices button[aria-pressed='true'] {
   background: white;
-  color: #7340d8;
-  box-shadow: 0 2px 5px #4b377515;
+  color: var(--ink-mid);
+  box-shadow: 0 2px 5px #12121215;
   font-weight: 600;
 }
 .ft-tabs b {
@@ -154,17 +154,17 @@
 }
 .ft-choice em {
   font-size: 13px;
-  color: #50427d;
+  color: var(--ink-mid);
   font-style: normal;
 }
 .ft-choice[aria-pressed='true'] {
-  background: #f5f2ff;
-  border-color: #d8cbff;
-  color: #6533c9;
+  background: var(--mist);
+  border-color: var(--rule);
+  color: var(--ink-mid);
 }
 .ft-scroll button:hover,
 .ft summary:hover {
-  background: #f8f7fd;
+  background: var(--paper);
 }
 .ft .ft-candidates {
   padding: 21px;
@@ -183,7 +183,7 @@
   margin-top: 6px;
 }
 .ft-candidates button {
-  border-top: 1px solid #efedf5;
+  border-top: 1px solid var(--rule);
   padding: 14px 2px;
 }
 .ft-candidates button > span:last-child {
@@ -203,8 +203,8 @@
 }
 .ft-badge {
   border-radius: 10px;
-  background: #eaf8f5;
-  color: #177064;
+  background: var(--mist);
+  color: var(--ink-mid);
   font-weight: 600;
   padding: 6px 10px;
   font-size: 13px;
@@ -216,12 +216,12 @@
 }
 .ft-result {
   margin: 18px 0;
-  background: linear-gradient(110deg, #f3efff, #f7f8ff);
+  background: linear-gradient(110deg, var(--mist), var(--paper));
   border-radius: 15px;
   padding: 17px 18px;
 }
 .ft-result b {
-  color: #4a3289;
+  color: var(--ink-strong);
 }
 .ft-result p {
   margin: 7px 0 0;
@@ -232,7 +232,7 @@
 }
 .ft-reminder {
   margin-top: 10px;
-  color: #6237bc;
+  color: var(--ink-mid);
   font-size: 14px;
 }
 .ft-actions {
@@ -246,7 +246,7 @@
 .ft-footer button {
   font-size: 14px;
   font-weight: 600;
-  color: #605e79;
+  color: var(--ink-mid);
   min-height: 38px;
 }
 .ft-end {
@@ -265,7 +265,7 @@
   align-items: center;
   gap: 8px;
   padding: 13px 6px;
-  border-bottom: 1px solid #efeef6;
+  border-bottom: 1px solid var(--rule);
 }
 .ft-head {
   color: var(--quiet);
@@ -288,7 +288,7 @@
 }
 .ft-warn,
 .ft .ft-flag {
-  color: #b05219;
+  color: var(--ink-mid);
   font-weight: 600;
 }
 .ft .ft-lines {
@@ -300,11 +300,11 @@
   margin-top: 10px;
 }
 .ft .ft-lines summary {
-  color: #685789;
+  color: var(--ink-mid);
   padding: 10px 3px;
 }
 .ft summary svg {
-  color: #817795;
+  color: var(--ink-soft);
   transition: transform 0.15s;
 }
 .ft details[open] > summary svg {
@@ -321,7 +321,7 @@
 }
 .ft-history > div,
 .ft .ft-history > details {
-  border-left: 2px solid #e7e2f7;
+  border-left: 2px solid var(--rule);
   padding: 0 0 18px 19px;
   font-size: 14px;
   position: relative;
@@ -338,9 +338,9 @@
   top: 7px;
   width: 8px;
   height: 8px;
-  background: #9664ee;
+  background: #595959;
   border-radius: 50%;
-  box-shadow: 0 0 0 4px #f1ecfe;
+  box-shadow: 0 0 0 4px var(--mist);
 }
 .ft-history summary {
   padding: 0;
@@ -357,7 +357,7 @@
   overflow-wrap: anywhere;
   margin-top: 8px;
   padding: 10px;
-  background: #f7f7fb;
+  background: var(--paper);
   border-radius: 10px;
 }
 .ft-footer {
@@ -366,12 +366,12 @@
   padding-top: 12px;
 }
 .ft button.ft-danger {
-  color: #ae4452;
+  color: var(--ink-mid);
   font-size: 13px;
 }
 .ft button.ft-danger:hover {
   text-decoration: underline;
-  color: #9e3540;
+  color: var(--ink-mid);
 }
 .ft-empty {
   text-align: center;
@@ -387,22 +387,22 @@
   height: 70px;
   border-radius: 23px;
   color: var(--main);
-  background: #f1ebff;
+  background: var(--mist);
 }
 .ft-empty p {
   max-width: 355px;
 }
 .ft-route {
   font-size: 14px;
-  color: #655982;
+  color: var(--ink-mid);
   margin: 8px 0;
 }
 .ft-route svg {
-  color: #9265e9;
+  color: var(--ink-mid);
   width: 18px;
 }
 .ft-route svg:nth-child(even) {
-  color: #b9b6ce;
+  color: #929292;
 }
 .ft-inputs,
 .ft-choices {
@@ -432,7 +432,7 @@
   right: 12px;
   top: 50%;
   transform: translateY(-50%);
-  color: #74728a;
+  color: var(--ink-soft);
   font-style: normal;
   font-size: 13px;
   pointer-events: none;
@@ -441,7 +441,7 @@
   width: 100%;
   padding: 11px;
   border-radius: 11px;
-  border: 1px solid #dfdeeb;
+  border: 1px solid var(--rule);
   background: white;
   font-weight: 400;
   font-size: 15px;
@@ -462,7 +462,7 @@
 }
 .ft-form p[role='alert'],
 .ft-form .ft-caution {
-  color: #a43643;
+  color: var(--ink-mid);
   font-size: 14px;
 }
 .ft-form p.hint {

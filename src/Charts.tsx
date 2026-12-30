@@ -4,11 +4,11 @@ import type { Day, Metric } from './engine.ts'
 import { dateKey, format } from './model.ts'
 
 export const metrics = {
-  rhr: { title: '静息心率', key: 'rhr', unit: '次/分', color: '#ff646d', Icon: Heart },
-  sleep: { title: '昨夜睡眠', key: 'sleep', unit: '小时', color: '#9865f4', Icon: Moon },
-  steps: { title: '今日步数', key: 'steps', unit: '步', color: '#18be97', Icon: Footprints },
-  hrv: { title: '心率变异性', key: 'hrv', unit: '毫秒', color: '#4c87ee', Icon: Activity },
-  resp: { title: '静息呼吸频率', key: 'resp', unit: '次/分', color: '#109aa8', Icon: Wind },
+  rhr: { title: '静息心率', key: 'rhr', unit: '次/分', color: '#191919', Icon: Heart },
+  sleep: { title: '昨夜睡眠', key: 'sleep', unit: '小时', color: '#555555', Icon: Moon },
+  steps: { title: '今日步数', key: 'steps', unit: '步', color: '#303030', Icon: Footprints },
+  hrv: { title: '心率变异性', key: 'hrv', unit: '毫秒', color: '#414141', Icon: Activity },
+  resp: { title: '静息呼吸频率', key: 'resp', unit: '次/分', color: '#1c1c1c', Icon: Wind },
 } as const
 export type Key = keyof typeof metrics
 export const keys = Object.keys(metrics) as Key[]
@@ -85,7 +85,7 @@ export function Trend({
         </defs>
         {big &&
           [0.2, 0.5, 0.8].map((n) => (
-            <path key={n} d={'M0 ' + h * n + 'h' + w} stroke="#ecedf6" strokeDasharray="4 4" />
+            <path key={n} d={'M0 ' + h * n + 'h' + w} stroke="#dedede" strokeDasharray="4 4" />
           ))}
         {k !== 'sleep' &&
           groups.map((g, j) => {

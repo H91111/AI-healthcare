@@ -102,7 +102,7 @@ function HistoryLine({ row }: { row: Reading }) {
               cx={x(i)}
               cy={y(v)}
               r={i === series.length ? 4 : 1.6}
-              fill={i === series.length && row.direction ? '#d85a29' : color}
+              fill={i === series.length && row.direction ? '#000000' : color}
             >
               <title>{format(v, key)}</title>
             </circle>

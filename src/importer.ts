@@ -188,7 +188,7 @@ export function parseBackup(text: string): Profile {
   try {
     data = JSON.parse(text.replace(/^\uFEFF/, ''))
   } catch {
-    throw new Error('无法解析 JSON，请使用知痛拾趣或旧版知微守护导出的完整备份文件。')
+    throw new Error('无法解析 JSON，请使用奶蛙或旧版程序导出的完整备份文件。')
   }
   if (!data || typeof data !== 'object' || Array.isArray(data))
     throw new Error('文件不是有效的个人档案备份。')

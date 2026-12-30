@@ -54,7 +54,7 @@ function trace(frames: Frame[], key: 'hr' | 'resp', x: (i: number) => number, y:
 }
 function Strip({ frames, metric }: { frames: Frame[]; metric: 'hr' | 'resp' }) {
   const isPulse = metric === 'hr',
-    color = isPulse ? '#fb647f' : '#13a999'
+    color = isPulse ? '#202020' : '#565656'
   const [low, high] = isPulse ? [50, 120] : [10, 26]
   const x = (i: number) => 8 + (584 * i) / (frameCount - 1)
   const y = (v: number) => 116 - ((v - low) * 108) / (high - low)
@@ -74,7 +74,7 @@ function Strip({ frames, metric }: { frames: Frame[]; metric: 'hr' | 'resp' }) {
         aria-label={isPulse ? '已接收的模拟心率曲线' : '已接收的模拟呼吸频率曲线'}
       >
         {[8, 62, 116].map((v) => (
-          <line key={v} x1="8" y1={v} x2="592" y2={v} stroke="#dddfe9" strokeDasharray="4 4" />
+          <line key={v} x1="8" y1={v} x2="592" y2={v} stroke="#c9c9c9" strokeDasharray="4 4" />
         ))}
         {frames.map((f, i) =>
           f.quality !== 'good' || f.activity === 'walk' ? (
@@ -84,12 +84,12 @@ function Strip({ frames, metric }: { frames: Frame[]; metric: 'hr' | 'resp' }) {
               y="8"
               width="10.1"
               height="108"
-              fill={f.activity === 'walk' ? '#eeeaff' : f.quality === 'loose' ? '#fff2db' : '#e9eaf1'}
+              fill={f.activity === 'walk' ? '#e4e4e4' : f.quality === 'loose' ? '#cfcfcf' : '#f1f1f1'}
             />
           ) : null,
         )}
         {last && (
-          <path d={'M' + x(frames.length - 1) + ' 6v112'} stroke="#9d99ba" strokeDasharray="3 3" />
+          <path d={'M' + x(frames.length - 1) + ' 6v112'} stroke="#686868" strokeDasharray="3 3" />
         )}
         <path
           d={path}
@@ -139,7 +139,7 @@ function Face({ frames, steps }: { frames: Frame[]; steps?: number | null }) {
                 (v) => 28 - (v - 60) * 0.49,
               )}
               fill="none"
-              stroke="#ff6b8c"
+              stroke="currentColor"
               strokeWidth="2.7"
               strokeLinecap="round"
               strokeLinejoin="round"

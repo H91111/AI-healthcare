@@ -51,7 +51,7 @@
 }
 .st-tabs {
   width: fit-content;
-  background: #e8ede7;
+  background: var(--mist);
   border-radius: 14px;
   padding: 4px;
   gap: 0;
@@ -64,7 +64,7 @@
 }
 .st-tabs button[aria-pressed='true'] {
   background: white;
-  box-shadow: 0 2px 6px #1c302914;
+  box-shadow: 0 2px 6px #12121214;
   color: var(--main);
 }
 .st-page h2 {
@@ -80,11 +80,11 @@
 .st-page p {
   font-size: 14px;
   line-height: 1.75;
-  color: #50655b;
+  color: var(--ink-mid);
   margin: 10px 0;
 }
 .st-banner {
-  background: #e1f0e7;
+  background: var(--mist);
   padding: 22px 26px;
   border-radius: 20px;
   justify-content: space-between;
@@ -110,8 +110,8 @@
   padding: 10px 14px;
 }
 .st-flag {
-  background: #fff6de;
-  color: #815214;
+  background: var(--mist);
+  color: var(--ink-mid);
   font-size: 13px;
   padding: 8px 12px;
   border-radius: 10px;
@@ -134,7 +134,7 @@
 }
 .st-split > div {
   padding: 14px;
-  background: #f4f7f3;
+  background: var(--mist);
   border-radius: 14px;
   display: grid;
   font-size: 13px;
@@ -165,21 +165,21 @@
 }
 .st-bar div {
   height: 11px;
-  background: #eef1ec;
+  background: var(--mist);
   border-radius: 9px;
   overflow: hidden;
 }
 .st-bar i {
   height: 100%;
-  background: #83aa9b;
+  background: #878787;
   display: block;
   border-radius: 9px;
 }
 .st-bar + .st-bar i {
-  background: #a49fc5;
+  background: #878787;
 }
 .st-bar + .st-bar + .st-bar i {
-  background: #187460;
+  background: #303030;
 }
 .st-picker button {
   border-radius: 13px;
@@ -195,9 +195,9 @@
 }
 .st-picker button:hover,
 .st-picker button[aria-pressed='true'] {
-  background: #ecf7ef;
+  background: var(--mist);
   color: var(--main);
-  border-color: #58937e;
+  border-color: var(--ink-mid);
 }
 .st-detail {
   border-top: 1px solid var(--line);
@@ -236,14 +236,14 @@
   font-size: 13px;
 }
 .st-detail tr:nth-child(odd) {
-  background: #f5f8f4;
+  background: var(--mist);
 }
 .st-worry {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
   padding: 15px 18px;
-  background: #f1f6f1;
+  background: var(--mist);
   border-radius: 14px;
   font-size: 14px;
   margin-top: 18px;
@@ -256,7 +256,7 @@
 .st-worry small {
   grid-column: 1/-1;
   line-height: 1.65;
-  color: #4d665d;
+  color: var(--ink-mid);
 }
 .st-worry strong {
   font-variant-numeric: tabular-nums;
@@ -300,7 +300,7 @@
 }
 .st-check {
   padding: 14px;
-  background: #f0f6f0;
+  background: var(--mist);
   border-radius: 12px;
   margin-bottom: 18px;
   font-size: 14px;
@@ -331,13 +331,13 @@
   white-space: pre-wrap;
   max-height: 220px;
   overflow: auto;
-  background: #f4f7f4;
+  background: var(--mist);
   border-radius: 12px;
   padding: 14px;
 }
 .st-page .st-warning {
-  color: #924116;
-  background: #fff0e3;
+  color: var(--ink-mid);
+  background: var(--mist);
   padding: 9px;
   margin: 0;
   border-radius: 12px;

@@ -1,5 +1,26 @@
 import { useMemo, useState } from 'react'
-import { ArrowRight, RotateCcw, History, ArrowUpRight, Info, Undo2, BookOpenCheck } from 'lucide-react'
+import {
+  ArrowRight,
+  RotateCcw,
+  History,
+  ArrowUpRight,
+  Info,
+  Undo2,
+  SlidersHorizontal,
+  Check,
+  Minus,
+  HelpCircle,
+  Activity,
+  Brain,
+  CalendarClock,
+  Heart,
+  Users,
+  BatteryMedium,
+  Sparkles,
+  FlaskConical,
+  ChartNoAxesColumn,
+} from 'lucide-react'
+import { Flow } from '../Visuals'
 import { dateKey } from '../model'
 import type { Episode, Journey, Reason } from './types'
 import { independentTrial } from './trialData'
@@ -18,6 +39,8 @@ type Props = {
 }
 const focus: Reason = '担心再痛'
 type Reply = '有影响' | '没影响' | '不确定'
+const symbols = [Check, Minus, HelpCircle]
+const topics = [Activity, Brain, CalendarClock, Heart, Users, BatteryMedium]
 const options: Reply[] = ['有影响', '没影响', '不确定']
 const percent = (num: number, den: number) => (den ? ((100 * num) / den).toFixed(1) + '%' : '—')
 
@@ -88,29 +111,37 @@ function Practice({ today }: { today: string }) {
           : '上次漏报'
   return (
     <div className="cl-practice">
-      <div className="cl-top">
-        <h2>同一场景，反馈会怎样改变提示？</h2>
-        <span>独立模拟</span>
-      </div>
-      <p>
-        每次篮球都换了参与方式。模拟用户之前 10 次篮球都确认顾虑有影响，10
-        次摄影都明确排除。试着连续三次选择“没影响”，观察下一次提示。
-      </p>
-      <div className="cl-board">
-        <div className="cl-answers">
-          <b>这次换方式，担心再痛有影响吗？</b>
-          <div className="cl-opts">
-            {options.map((o) => (
+      <div className="cl-answers">
+        <div className="cl-top">
+          <span>
+            <FlaskConical size={15} />
+            独立模拟
+          </span>
+          篮球 · 换方式
+        </div>
+        <h2>这次换方式，担心再痛有影响吗？</h2>
+        <p>
+          过去 10 次篮球都选了“有影响”，10
+          次摄影都选了“没影响”。试着连续三次选“没影响”，看看下次提示怎么变。
+        </p>
+        <div className="cl-opts">
+          {options.map((o, i) => {
+            const Icon = symbols[i]
+            return (
               <button
                 key={o}
                 className="jt-btn"
                 disabled={answers.length >= 20}
                 onClick={() => reply([...answers, o])}
               >
+                <Icon size={17} aria-hidden="true" />
                 {o}
               </button>
-            ))}
-          </div>
+            )
+          })}
+        </div>
+        <div className="cl-trail">
+          <small>最近 10 次篮球反馈</small>
           <div className="cl-timeline" aria-label="最近十次篮球反馈">
             {past.slice(-10).map((e, i) => {
               const value = explicit(e, focus)
@@ -120,35 +151,45 @@ function Practice({ today }: { today: string }) {
                   key={i}
                   title={value === undefined ? '不确定' : value ? '有影响' : '没影响'}
                 >
-                  {value === undefined ? '?' : value ? '有' : '无'}
+                  {value === undefined ? '?' : value ? <Check size={13} /> : <Minus size={13} />}
+                  <i className="srOnly">
+                    {value === undefined ? '不确定' : value ? '有影响' : '没影响'}
+                  </i>
                 </span>
               )
             })}
           </div>
-          <div className="cl-actions">
-            <span>{answers.length} / 20 次模拟</span>
-            <button disabled={!answers.length} onClick={() => reply(answers.slice(0, -1))}>
-              <Undo2 size={15} />
-              撤销一次
-            </button>
-            <button disabled={!answers.length} onClick={() => reply([])}>
-              <RotateCcw size={15} />
-              重置
-            </button>
-          </div>
         </div>
+        <div className="cl-actions">
+          <span>{answers.length} / 20 次模拟</span>
+          <button disabled={!answers.length} onClick={() => reply(answers.slice(0, -1))}>
+            <Undo2 size={15} />
+            撤销一次
+          </button>
+          <button disabled={!answers.length} onClick={() => reply([])}>
+            <RotateCcw size={15} />
+            重置
+          </button>
+        </div>
+      </div>
+      <div className="cl-visual">
+        <Flow silk />
         <div className="cl-next" aria-live="polite">
-          <small>{answer ? result : '篮球 · 换方式'}</small>
-          <h3>{suggest ? '下次提示核对“担心再痛”' : '下次不主动提示“担心再痛”'}</h3>
-          <p>
-            {update.scope}中，{update.yes} 次有影响、{update.no} 次没影响。
-            {update.rule === '近期变化'
-              ? '这次优先参考连续一致的近期回答。'
-              : suggest
-                ? '仍需本人核实。'
-                : '你仍可以主动补充这项原因。'}
-          </p>
-          <small>每次只模拟一次新活动，不会写入任何档案。</small>
+          <span className="cl-glyph">
+            <Sparkles size={22} />
+          </span>
+          <div>
+            <small>{answer ? result : '模拟结果 · 不写入档案'}</small>
+            <h3>{suggest ? '下次提示核对“担心再痛”' : '下次不主动提示“担心再痛”'}</h3>
+            <p>
+              {update.scope}中，{update.yes} 次有影响、{update.no} 次没影响。
+              {update.rule === '近期变化'
+                ? '这次优先参考连续一致的近期回答。'
+                : suggest
+                  ? '仍需本人核实。'
+                  : '你仍可以主动补充这项原因。'}
+            </p>
+          </div>
         </div>
       </div>
     </div>
@@ -190,11 +231,9 @@ export function Learning({ data, today, demo, personalize, edit, settings, save 
     <div className="cl-page">
       {demo && <Practice today={today} />}
       <div className="cl-heading">
-        <h2>
-          <BookOpenCheck size={21} />
-          {demo ? '演示手记' : '我的反馈'} · 持续学习
-        </h2>
+        <h2>{demo ? '演示档案的学习记录' : '我的学习记录'}</h2>
         <button className="jt-btn" onClick={settings}>
+          <SlidersHorizontal size={16} />
           {personalize ? '调整偏好' : '开启个性化'}
         </button>
       </div>
@@ -206,23 +245,30 @@ export function Learning({ data, today, demo, personalize, edit, settings, save 
       ) : (
         <>
           <div className="cl-items">
-            {targets.map((t) => (
-              <button
-                key={t}
-                aria-pressed={reason === t}
-                onClick={() => {
-                  select(t)
-                  expand(6)
-                }}
-              >
-                {t}
-              </button>
-            ))}
+            {targets.map((t, i) => {
+              const Icon = topics[i]
+              return (
+                <button
+                  key={t}
+                  aria-pressed={reason === t}
+                  onClick={() => {
+                    select(t)
+                    expand(6)
+                  }}
+                >
+                  <Icon size={17} aria-hidden="true" />
+                  {t}
+                </button>
+              )
+            })}
           </div>
           <div className="cl-columns">
             <section className="jt-panel">
               <div className="jt-title">
-                <h2>{reason}</h2>
+                <h2>
+                  <ChartNoAxesColumn size={20} />
+                  {reason}
+                </h2>
                 <span>明确反馈 {known.length} 次</span>
               </div>
               <div className="cl-counts">
@@ -233,9 +279,7 @@ export function Learning({ data, today, demo, personalize, edit, settings, save 
                   明确排除<b>{known.length - yes}</b>
                 </span>
               </div>
-              <p>
-                优先参考最近的反馈。相同活动和相似场景下多次确认会增加提示，多次排除则减少。没勾选的因素保持未知。
-              </p>
+              <p>优先参考相似场景下的近期反馈，没回答的因素保持未知。</p>
               <div className="cl-metrics">
                 <div className="jt-title">
                   <h2>同一记录，两版对照</h2>
@@ -313,9 +357,7 @@ export function Learning({ data, today, demo, personalize, edit, settings, save 
                   <ArrowUpRight size={16} />
                 </a>
               </div>
-              <p>
-                可补充遗漏的原因，也可排除整条记录。排除后不再用于后续原因判断与试用导出，仍保留在回顾和就诊摘要中。
-              </p>
+              <p>排除的记录不再用于学习和试用导出，仍保留在回顾和就诊摘要中。</p>
               {visible.slice(0, limit).map((e) => {
                 const known = explicit(e, reason)
                 const hinted = e.snapshot?.hints.includes(reason)

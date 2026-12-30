@@ -164,7 +164,7 @@ function ObservationTable({ item, test }: { item: FollowUp; test?: Retest }) {
 function DownloadNote({ item, demo, close }: { item: FollowUp; demo: boolean; close: () => void }) {
   function download() {
     const lines = [
-      '知微守护 · ' + (demo ? '演示数据 · ' : '') + '复测跟踪摘要',
+      '奶蛙 · ' + (demo ? '演示数据 · ' : '') + '复测跟踪摘要',
       '用途为个人记录回顾，不作医疗诊断。',
       '首测记录日 ' + item.day + '　基线窗口 ' + item.period + ' 天',
       '开始跟踪 ' + when(item.startedAt),
@@ -204,7 +204,7 @@ function DownloadNote({ item, demo, close }: { item: FollowUp; demo: boolean; cl
     a.href = URL.createObjectURL(
       new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/plain;charset=utf-8' }),
     )
-    a.download = '知微守护-' + (demo ? '演示-' : '') + '跟踪摘要-' + item.day + '.txt'
+    a.download = '奶蛙-' + (demo ? '演示-' : '') + '跟踪摘要-' + item.day + '.txt'
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 1500)
     close()

@@ -8,6 +8,37 @@ import { openStore } from './storage.mjs'
 const limit = 8 * 1024 * 1024
 const entry = fileURLToPath(import.meta.url)
 
+// Keep the preview independent of the signed-in app and its API. Only a hash
+// pointing at a known view can change the starting page inside the frame.
+const preview = `<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>奶蛙——一款基于个人反馈与活动记录的 AI 健康陪伴工具 · 嵌入演示</title>
+  <style>
+    html, body, iframe { margin: 0; width: 100%; height: 100%; border: 0 }
+    body { overflow: hidden; background: #f5f5f5 }
+    iframe { display: block }
+  </style>
+</head>
+<body>
+  <iframe title="奶蛙 · 模拟档案" referrerpolicy="no-referrer"></iframe>
+  <script>
+    const routes = new Set([
+      'journey', 'interests', 'care', 'visit', 'reasons', 'reasons/learning', 'study',
+      'today', 'records', 'explore', 'safety', 'insights', 'watch', 'tracking'
+    ])
+    function openView() {
+      const view = location.hash.slice(1)
+      document.querySelector('iframe').src = '/frame#' + (routes.has(view) ? view : 'reasons/learning')
+    }
+    openView()
+    window.addEventListener('hashchange', openView)
+  </script>
+</body>
+</html>`
+
 async function readBody(req) {
   if (!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type'] ?? ''))
     throw new ClientError(415, '请提交 JSON 格式的数据。')
@@ -59,12 +90,28 @@ export function createServer({
     try {
       checkLocalOrigin(req)
       const path = req.url.split('?')[0]
-      if ((req.method === 'GET' || req.method === 'HEAD') && (path === '/' || path === '/index.html')) {
+      const read = req.method === 'GET' || req.method === 'HEAD'
+      if (read && path === '/preview') {
+        res.writeHead(200, {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Content-Security-Policy': "frame-ancestors 'none'; frame-src 'self'; base-uri 'none'",
+        })
+        res.end(preview)
+        return
+      }
+      if (read && (path === '/' || path === '/index.html' || path === '/frame')) {
         let data
         try {
           data = await readFile(htmlPath)
         } catch {
           throw new ClientError(503, '未找到页面文件，请先运行 npm run build。')
+        }
+        if (path === '/frame') {
+          res.setHeader('X-Frame-Options', 'SAMEORIGIN')
+          res.setHeader(
+            'Content-Security-Policy',
+            "frame-ancestors 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'",
+          )
         }
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
         res.end(data)
@@ -97,11 +144,11 @@ if (process.argv[1] && resolve(process.argv[1]) === entry) {
   const server = createServer()
   server.on('error', (error) => {
     console.error(
-      error.code === 'EADDRINUSE' ? '端口已被占用，请检查是否已启动知微守护。' : '服务启动失败。',
+      error.code === 'EADDRINUSE' ? '端口已被占用，请检查是否已启动奶蛙。' : '服务启动失败。',
     )
     process.exitCode = 1
   })
   server.listen(port, '127.0.0.1', () => {
-    console.log('知微守护已启动 http://127.0.0.1:' + server.address().port)
+    console.log('奶蛙已启动 http://127.0.0.1:' + server.address().port)
   })
 }

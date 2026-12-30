@@ -1,0 +1,531 @@
+/* All feature styles share these neutral steps, including native controls. */
+:root {
+  --ink-strong: #161616;
+  --ink-mid: #3b3b3b;
+  --ink-soft: #626262;
+  --rule: #0000001c;
+  --wash: #e7e7e7;
+  --mist: #f1f1f1;
+  --paper: #f8f8f8;
+  --glass: #ffffffbc;
+  --frost-shadow: inset 0 1px 0 #fffe, 0 1px 3px #00000004, 0 10px 28px #00000006;
+  --shade: var(--frost-shadow);
+  --radius: 18px;
+  accent-color: #1c1c1c;
+  font-variant-numeric: tabular-nums;
+}
+::selection {
+  background: #252525;
+  color: white;
+}
+input::placeholder,
+textarea::placeholder {
+  color: #737373;
+}
+:where(a, button, select, summary, input, textarea):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+:where(button, a, label, span, summary, h2, h3, li) .lucide {
+  stroke-width: 1.7;
+}
+.nw-logo {
+  display: block;
+  flex: none;
+  object-fit: contain;
+  border-radius: 50%;
+  filter: grayscale(1);
+}
+.nw-atmosphere,
+.nw-flow {
+  pointer-events: none;
+  user-select: none;
+  z-index: -1;
+}
+.nw-atmosphere {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 87% 31%, #c6c6c6, transparent 33%),
+    radial-gradient(ellipse at 4% 73%, #dadada, transparent 38%),
+    linear-gradient(138deg, #f5f5f5, #eeeeee 44%, #f4f4f4);
+}
+.nw-atmosphere > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.nw-atmosphere svg {
+  stroke: #000;
+  stroke-width: 0.6;
+  opacity: 0.1;
+}
+.nw-flow {
+  position: absolute;
+  width: 59%;
+  right: 0;
+  bottom: 0;
+  height: 100%;
+}
+#root {
+  isolation: isolate;
+}
+.jt {
+  background: transparent;
+}
+.jt-foot p {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.jt-foot {
+  color: var(--ink-soft);
+}
+.jt-header,
+.topbar,
+.jt-return {
+  background: #ffffff91;
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+  border-bottom: 1px solid #00000014;
+}
+.jt-brand,
+.brand {
+  color: var(--ink-strong);
+  font-size: 24px;
+  letter-spacing: 0.05em;
+  gap: 10px;
+}
+.jt-nav a,
+nav a {
+  font-size: 15px;
+  color: var(--ink-soft);
+}
+.jt-nav a[aria-current]:after,
+nav a[aria-current]:after {
+  height: 2px;
+  background: var(--main);
+  border-radius: 0;
+}
+.jt-nav a[aria-current],
+nav a[aria-current] {
+  font-weight: 650;
+}
+.jt-tools button:last-child:not([aria-label]),
+.tools .mode {
+  color: white;
+  background: #191919;
+  border-radius: 32px;
+  padding: 9px 16px;
+  font-weight: 500;
+  font-size: 14px;
+}
+.jt-tools button:last-child:not([aria-label]):hover,
+.tools .mode:hover {
+  background: #3f3f3f;
+}
+.jt-tools button:last-child[aria-label] {
+  padding: 8px;
+  background: transparent;
+}
+.jt-tools button:last-child[aria-label] svg {
+  display: block;
+}
+.jt-btn,
+.primary,
+.secondary {
+  box-shadow: none;
+  border-radius: 11px;
+}
+.jt-btn,
+.secondary {
+  background: #ffffffb0;
+  border-color: #0002;
+}
+.primary,
+.jt-btn.jt-main {
+  background: var(--ink-strong);
+  color: white;
+  border-color: transparent;
+}
+.primary:hover,
+.jt-main:not(:disabled):hover {
+  background: #393939;
+}
+.jt-link:hover,
+.jt-next a:hover,
+.jt-row:hover,
+.jt-side > a:hover {
+  background: #00000005;
+}
+.jt-banner,
+.hero {
+  background:
+    radial-gradient(ellipse at 78% 89%, #c3c3c3a6, transparent 44%),
+    linear-gradient(109deg, #ffffffeb 30%, #fff7);
+  -webkit-backdrop-filter: blur(11px);
+  backdrop-filter: blur(11px);
+  border: 1px solid #fffe;
+  border-radius: 24px;
+  box-shadow: var(--frost-shadow);
+}
+.jt-banner {
+  min-height: 280px;
+}
+.jt-banner .jt-copy h1 {
+  letter-spacing: -0.015em;
+  line-height: 1.4;
+}
+.jt-copy > div:first-child span,
+.jt-page > span,
+.hero .date .demoTag {
+  font-weight: 500;
+  padding: 3px 10px;
+  font-size: 12px;
+  border-radius: 24px;
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #0002;
+  background: #ffffff72;
+  color: var(--ink-mid);
+  gap: 7px;
+}
+.jt-copy > div:first-child span:before,
+.jt-page > span:before,
+.hero .date .demoTag:before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #4a4a4a;
+}
+.jt-copy .jt-buttons {
+  margin-top: 25px;
+}
+.jt-btn.jt-analysis,
+.jt-btn.jt-analysis svg,
+.secondary {
+  color: var(--ink-strong);
+}
+.jt-page h1,
+.pageTitle h1 {
+  font-size: clamp(26px, 2.45vw, 35px);
+  letter-spacing: 0.005em;
+}
+.jt-page {
+  margin: 32px 0 24px;
+}
+.jt-sport,
+.jt-ball,
+.jt-side > a > span,
+.round,
+.iconBox {
+  background: var(--mist);
+  color: #181818;
+}
+.jt-ball {
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #0001;
+  background: transparent;
+}
+.jt-legend i {
+  border-radius: 50%;
+}
+.jt-insight,
+.jt-next a,
+.jt-next button,
+.jt-tip,
+.ra-breakdown {
+  background: #00000009;
+}
+.jt-tabs button[aria-pressed='true'],
+.jt-picks button[aria-pressed='true'],
+.chips button[aria-pressed='true'],
+.jt-tabs button[aria-pressed='true']:hover,
+.jt-picks button[aria-pressed='true']:not(:disabled):hover {
+  background: var(--ink-strong);
+  color: white;
+}
+.jt-tabs button {
+  border-radius: 30px;
+}
+.jt-desc strong span {
+  border: 1px solid #0001;
+}
+.jt-form input:focus,
+.jt-form textarea:focus,
+.jt-form select:focus,
+input:focus,
+textarea:focus,
+select:focus {
+  border-color: #454545;
+  outline-color: #282828;
+}
+.ra-bar {
+  margin: 32px 0 4px;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.ra-bar .jt-page {
+  margin: 0;
+  margin-right: auto;
+}
+.ra-mode {
+  border: 1px solid #0001;
+  border-radius: 32px;
+  background: #ffffffa1;
+  box-shadow: 0 2px 5px #00000005;
+  backdrop-filter: blur(18px);
+}
+.ra-mode button {
+  border-radius: 30px;
+  padding: 9px 18px;
+  font-weight: 500;
+  gap: 7px;
+}
+.ra-mode button[aria-pressed='true'] {
+  background: #191919;
+  color: white;
+  box-shadow: 0 3px 8px #0001;
+}
+.ra-mode button:not([aria-pressed='true']):hover {
+  background: #fff;
+  color: #171717;
+}
+.ra-root .ra-selects select {
+  background-color: #ffffffb3;
+}
+.ra-root .ra-selects {
+  justify-content: flex-end;
+}
+.ra-factor span,
+.ra-root em {
+  border: 1px solid var(--rule);
+}
+@media screen {
+  .jt-panel,
+  .jc-card,
+  .tile,
+  .access,
+  .ir-paper,
+  .wr-room,
+  .hp-identity,
+  .sf-box,
+  .ft-notice,
+  .firstImport,
+  .insHome button,
+  .insHome button + button,
+  .wt-panel {
+    background: var(--glass);
+    border: 1px solid #ffffffde;
+    box-shadow: var(--frost-shadow);
+    -webkit-backdrop-filter: blur(17px);
+    backdrop-filter: blur(17px);
+  }
+  .st-banner {
+    background: linear-gradient(112deg, #fff, #fff6);
+    border: 1px solid #fff;
+  }
+  .jt-panel {
+    border-radius: var(--radius);
+  }
+  dialog[open] {
+    background: #fffffff5;
+    border-radius: 21px;
+    border: 1px solid #fff;
+    box-shadow: 0 28px 92px #0002;
+  }
+  dialog::backdrop {
+    background: #15151542;
+    backdrop-filter: blur(9px);
+  }
+  .toast {
+    background: #181818;
+    color: #fff;
+  }
+}
+@media (max-width: 1080px) {
+  .jt-banner {
+    min-height: 245px;
+  }
+  .jt-brand,
+  .brand {
+    font-size: 21px;
+  }
+  .nw-logo {
+    width: 37px;
+    height: 37px;
+  }
+  .jt-tools button:last-child:not([aria-label]),
+  .tools .mode {
+    padding: 8px 12px;
+    font-size: 13px;
+  }
+  .jt-nav a {
+    font-size: 14px;
+  }
+  .ra-mode button {
+    padding: 8px 12px;
+  }
+}
+@media (max-width: 910px) {
+  .ra-selects {
+    width: 100%;
+  }
+  .jt-banner .nw-flow {
+    width: 58%;
+    height: 85%;
+    bottom: 7%;
+    right: -5%;
+  }
+}
+@media (max-width: 760px) {
+  .jt-page,
+  .ra-bar {
+    margin-top: 20px;
+  }
+  .jt-page {
+    margin-bottom: 19px;
+  }
+  .jt-banner {
+    align-items: flex-start;
+    min-height: 220px;
+  }
+  .jt-banner .nw-flow {
+    width: 54%;
+    height: 75%;
+    right: -5%;
+    bottom: 22%;
+  }
+  .jt-tools > a span {
+    display: none;
+  }
+  .jt-tools > a {
+    padding: 5px;
+  }
+  .jt-brand,
+  .brand {
+    font-size: 20px;
+    gap: 7px;
+  }
+  .nw-logo {
+    width: 35px;
+    height: 35px;
+  }
+  .jt-copy .jt-buttons {
+    margin-top: 21px;
+  }
+  .jt-banner,
+  .hero,
+  .cl-practice {
+    border-radius: 19px;
+  }
+  .ra-bar {
+    margin-bottom: 0;
+  }
+  .jt-page h1 {
+    font-size: 26px;
+  }
+  .jt-page {
+    gap: 7px;
+  }
+  .jt-tools button:last-child:not([aria-label]) {
+    padding: 7px 12px;
+  }
+}
+@media (max-width: 610px) {
+  .ra-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ra-mode button {
+    flex: 1;
+    padding: 8px 2px;
+    white-space: nowrap;
+    gap: 5px;
+    font-size: 13px;
+  }
+  .ra-selects select {
+    max-width: none;
+    flex: 1;
+    min-width: 0;
+  }
+  .jt-banner {
+    min-height: 0;
+    padding: 19px;
+  }
+  .jt-banner .nw-flow {
+    height: 145px;
+    width: 100%;
+    right: 0;
+    bottom: 0;
+  }
+  .jt-banner .jt-copy {
+    padding-bottom: 141px;
+    max-width: 100%;
+  }
+  .jt-banner .jt-buttons {
+    margin-top: 14px;
+  }
+  .jt-banner .jt-copy h1 {
+    font-size: 26px;
+  }
+  .jt-copy > div:first-child span,
+  .jt-page > span,
+  .hero .date .demoTag {
+    font-size: 11px;
+    padding: 2px 7px;
+  }
+}
+@media (max-width: 370px) {
+  .jt-tools button:last-child:not([aria-label]) {
+    padding: 7px 9px;
+  }
+  .ra-root .ra-mode button svg {
+    display: none;
+  }
+  .jt-banner {
+    padding: 14px 10px;
+  }
+  .jt-banner .nw-flow {
+    height: 121px;
+  }
+  .jt-banner .jt-copy {
+    padding-bottom: 119px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass: #fff;
+  }
+  .nw-atmosphere {
+    display: none;
+  }
+  .cl-next,
+  .topbar,
+  .jt-header,
+  .cl-practice,
+  .jt-banner {
+    background: white;
+  }
+}
+@media print {
+  .nw-atmosphere,
+  .nw-flow {
+    display: none;
+  }
+  .jt,
+  body,
+  :root {
+    background: white;
+  }
+}

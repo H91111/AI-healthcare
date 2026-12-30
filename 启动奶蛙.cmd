@@ -1,4 +1,5 @@
 @echo off
+title Naiwa
 setlocal
 cd /d "%~dp0"
 if exist "runtime\node.exe" (

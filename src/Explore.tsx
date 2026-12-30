@@ -1,22 +1,10 @@
 import { useState, useEffect } from 'react'
 import { ArrowRight, Check, Clock3, Pause, Play, Sparkles } from 'lucide-react'
-import { activities, type Feedback } from './engine'
+import type { Feedback } from './engine'
+import { Cover } from './HealthArt'
 import type { Suggestion } from './model'
 import { Dialog } from './Dialog'
 export const ratings = ['不太适合', '感觉一般', '还想再试']
-function Cover({ id }: { id: string }) {
-  const index = activities.findIndex((a) => a.id === id)
-  return (
-    <div className="cover">
-      <div
-        style={{
-          backgroundPosition:
-            (index % 2 ? '99.4%' : '0.6%') + ' ' + [0.5, 50, 99.5][Math.floor(index / 2)] + '%',
-        }}
-      />
-    </div>
-  )
-}
 export function ActivityList({ list, select }: { list: Suggestion[]; select: (a: Suggestion) => void }) {
   return (
     <div className="trio interests">

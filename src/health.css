@@ -2,7 +2,7 @@
   margin-bottom: 22px;
 }
 .hp-identity {
-  background: linear-gradient(110deg, #ede7ff, #f2efff 55%, #e8ebff);
+  background: linear-gradient(110deg, var(--mist), var(--mist) 55%, var(--mist));
   padding: 22px 28px;
   margin-bottom: 18px;
   border-radius: 21px;
@@ -19,7 +19,7 @@
 .hp-identity small {
   display: block;
   margin-top: 5px;
-  color: #665d84;
+  color: var(--ink-mid);
 }
 .hp-avatar {
   display: grid;
@@ -29,7 +29,7 @@
   flex-shrink: 0;
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 3px 10px #835cda14;
+  box-shadow: 0 3px 10px #12121214;
   color: var(--main);
 }
 .hp-links {
@@ -38,7 +38,7 @@
 .hp-links button {
   font-size: 14px;
   font-weight: 550;
-  color: #4f4272;
+  color: var(--ink-mid);
   padding: 11px 14px;
   border-radius: 12px;
   background: #ffffffad;
@@ -69,7 +69,7 @@
 .hp-heading button,
 .hp-add {
   padding: 6px 0 6px 6px;
-  color: #7343d8;
+  color: var(--ink-mid);
   font-weight: 550;
   font-size: 14px;
   gap: 6px;
@@ -116,10 +116,10 @@
   font-size: 12px;
 }
 .hp-steps {
-  --goal: #14ad8f;
+  --goal: #595959;
 }
 .hp-sleep {
-  --goal: #9870e8;
+  --goal: #595959;
 }
 .hp-goal svg {
   color: var(--goal);
@@ -133,11 +133,11 @@
   height: 7px;
   border: 0;
   border-radius: 5px;
-  background: #f0eff6;
+  background: var(--mist);
   margin: 8px 0 5px;
 }
 .hp-goal progress::-webkit-progress-bar {
-  background: #f0eff6;
+  background: var(--mist);
 }
 .hp-goal progress::-webkit-progress-value {
   background: var(--goal);
@@ -163,8 +163,8 @@
 .hp-interests span {
   padding: 4px 11px;
   border-radius: 12px;
-  background: #f2edff;
-  color: #6b42c3;
+  background: var(--mist);
+  color: var(--ink-mid);
   font-size: 13px;
 }
 .hp-notes div {
@@ -193,7 +193,7 @@
   font-size: 18px;
 }
 .hp-person span {
-  color: #53556a;
+  color: var(--ink-mid);
 }
 .hp-editor select {
   height: 47px;
@@ -219,9 +219,9 @@
   flex: 1;
 }
 .hp-chips button[aria-pressed='true'] {
-  background: #f2eeff;
-  border-color: #a17ff2;
-  color: #6f40d6;
+  background: var(--mist);
+  border-color: #999999;
+  color: var(--ink-mid);
 }
 @media (max-width: 850px) {
   .hp-grid {

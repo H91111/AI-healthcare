@@ -9,7 +9,7 @@ export function openStore(path) {
   const version = db.prepare('PRAGMA user_version').get().user_version
   if (version > 5) {
     db.close()
-    throw new Error('数据库由更高版本的知微守护创建，请使用对应版本启动。')
+    throw new Error('数据库由更高版本的奶蛙创建，请使用对应版本启动。')
   }
   if (version === 0) {
     db.exec(`

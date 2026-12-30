@@ -13,9 +13,9 @@ if (
   throw new Error('请在 Windows x64 上使用 Node.js 24 构建便携版。')
 
 const output = resolve('outputs')
-const base = '知痛·拾趣-v0.9'
+const base = '奶蛙-v0.9.1'
 const portable = join(output, base + '-Windows')
-const start = '启动知痛拾趣.cmd'
+const start = '启动奶蛙.cmd'
 const common = [
   'dist/index.html',
   'package.json',
@@ -53,6 +53,8 @@ await writeFile(join(portable, '身体数据模板.csv'), dailyCSV([]))
 
 const src = new Set([
   ...common,
+  'src/art/naiwa.png',
+  'docs/naiwa-learning.png',
   '.gitignore',
   'README.md',
   'index.html',
@@ -62,7 +64,7 @@ const src = new Set([
 ])
 for (const dir of ['scripts', 'docs', 'src', 'server', 'tests']) {
   for (const file of await readdir(dir, { recursive: true, withFileTypes: true })) {
-    if (!file.isFile() || !/\.(ts|tsx|css|webp|mjs|md)$/.test(file.name)) continue
+    if (!file.isFile() || !/\.(ts|tsx|css|mjs|md)$/.test(file.name)) continue
     src.add(join(file.parentPath, file.name).replaceAll('\\', '/'))
   }
 }

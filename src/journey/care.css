@@ -1,9 +1,9 @@
 .jc-page,
 .jc-form,
 .jc-actions {
-  --jc-green: #136657;
-  --jc-line: #e2e7df;
-  color: #1c3029;
+  --jc-accent: var(--ink-strong);
+  --jc-line: var(--rule);
+  color: var(--ink-strong);
   overflow-wrap: anywhere;
 }
 .jc-page {
@@ -36,15 +36,15 @@
 }
 .jc-card h2 svg,
 .jc-blank > svg {
-  color: var(--jc-green);
+  color: var(--jc-accent);
 }
 .jc-head {
   justify-content: space-between;
   flex-wrap: wrap;
 }
 .jc-status {
-  color: var(--jc-green);
-  background: #e7f3ee;
+  color: var(--jc-accent);
+  background: var(--mist);
   padding: 4px 10px;
   border-radius: 20px;
   font-size: 13px;
@@ -54,7 +54,7 @@
 .jc-blank p,
 .jc-callout {
   font-size: 14px;
-  color: #64746d;
+  color: var(--ink-soft);
   margin: 9px 0 18px;
   line-height: 1.7;
 }
@@ -75,7 +75,7 @@
   border-block: 1px solid var(--jc-line);
 }
 .jc-notes dt {
-  color: #64746d;
+  color: var(--ink-soft);
   line-height: 1.7;
 }
 .jc-notes dd {
@@ -96,24 +96,24 @@
   min-height: 40px;
   background: #fff;
   border: 1px solid var(--jc-line);
-  color: var(--jc-green);
+  color: var(--jc-accent);
   border-radius: 10px;
   font-weight: 600;
   font-size: 14px;
 }
 .jc-main {
-  background: var(--jc-green);
+  background: var(--jc-accent);
   color: #fff;
-  border-color: var(--jc-green);
+  border-color: var(--jc-accent);
 }
 .jc-remove {
-  color: #a44536;
+  color: var(--ink-mid);
 }
 .jc-btn:not(:disabled):hover {
-  background: #f2f6f4;
+  background: var(--mist);
 }
 .jc-main:not(:disabled):hover {
-  background: #0d5145;
+  background: var(--ink-strong);
 }
 .jc-list,
 .jc-times {
@@ -137,9 +137,9 @@
   font-variant-numeric: tabular-nums;
 }
 .jc-chosen {
-  color: var(--jc-green);
-  border-color: #75b3a2;
-  background: #f1f9f6;
+  color: var(--jc-accent);
+  border-color: #999999;
+  background: var(--mist);
 }
 .jc-chosen button {
   opacity: 1;
@@ -155,15 +155,15 @@
 }
 .jc-slot input,
 .jc-verify input {
-  accent-color: var(--jc-green);
+  accent-color: var(--jc-accent);
   margin: 0;
   width: 16px;
   height: 16px;
   flex-shrink: 0;
 }
 .jc-callout {
-  background: #f6f7f3;
-  color: #41584d;
+  background: var(--mist);
+  color: var(--ink-mid);
   padding: 12px 14px;
   border-radius: 12px;
 }
@@ -189,7 +189,7 @@
 }
 .jc-form textarea,
 .jc-form input {
-  outline-color: var(--jc-green);
+  outline-color: var(--jc-accent);
 }
 .jc-verify {
   margin-block: 20px 12px;

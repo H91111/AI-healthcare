@@ -9,7 +9,7 @@ const sessionHash = (token) => createHash('sha256').update(token).digest('hex')
 const lifetime = 7 * 24 * 60 * 60
 // Browser cookies are shared across localhost ports. Keep old installations isolated.
 const cookie = (token, seconds) =>
-  `zhitong_v9_session=${token}; Path=/api; HttpOnly; SameSite=Strict; Max-Age=${seconds}`
+  `naiwa_v91_session=${token}; Path=/api; HttpOnly; SameSite=Strict; Max-Age=${seconds}`
 
 export class ClientError extends Error {
   constructor(status, message) {
@@ -69,7 +69,7 @@ export function createApi(store) {
 
   return async (route, body, req, res) => {
     const token = (req.headers.cookie ?? '').match(
-      /(?:^|;\s*)zhitong_v9_session=([a-f0-9]{64})(?:;|$)/,
+      /(?:^|;\s*)naiwa_v91_session=([a-f0-9]{64})(?:;|$)/,
     )?.[1]
     const hash = sessionHash(token ?? '')
     const requireOwner = () => {

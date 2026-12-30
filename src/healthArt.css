@@ -1,0 +1,51 @@
+.hero {
+  position: relative;
+  isolation: isolate;
+}
+.hero .health-landscape,
+.accessStory .health-landscape {
+  color: #222;
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 68%;
+  height: 100%;
+  pointer-events: none;
+  z-index: -1;
+  mask-image: linear-gradient(90deg, transparent, #000 41%);
+}
+.accessStory .health-landscape {
+  width: 100%;
+  height: 65%;
+  mask-image: linear-gradient(transparent, #000 24%);
+}
+.cover.health-art {
+  background: linear-gradient(130deg, #f0f0f0, #fff);
+  color: #222;
+}
+.cover.health-art > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+@media (max-width: 720px) {
+  .hero .health-landscape,
+  .accessStory .health-landscape {
+    width: 100%;
+    height: 100%;
+    mask-image: linear-gradient(90deg, transparent 49%, #000 80%);
+  }
+}
+@media (max-width: 540px) {
+  .hero .health-landscape {
+    height: 78%;
+    mask-image: linear-gradient(90deg, transparent 49%, #000 77%);
+  }
+}
+@media (max-width: 380px) {
+  .hero .health-landscape {
+    height: 67%;
+  }
+}

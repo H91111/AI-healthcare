@@ -3,12 +3,12 @@
   margin-left: 0;
 }
 .jt-analysis {
-  background: #fff9eb;
-  border-color: #ebe3c7;
-  color: #765215;
+  background: var(--paper);
+  border-color: var(--rule);
+  color: var(--ink-mid);
 }
 .jt-analysis svg {
-  color: #b57b1b;
+  color: var(--ink-mid);
 }
 .ra-root,
 .ra-left,
@@ -23,8 +23,8 @@
 }
 .ra-breakdown {
   border-radius: 11px;
-  background: #eff6f0;
-  color: #305d4c;
+  background: var(--mist);
+  color: var(--ink-mid);
   font-size: 14px;
   line-height: 1.8;
   padding: 12px 14px;
@@ -38,7 +38,7 @@
 .ra-help {
   display: block;
   line-height: 1.7;
-  color: #64736c;
+  color: var(--ink-soft);
   font-size: 13px;
 }
 .ra-root em,
@@ -46,8 +46,8 @@
   font-weight: 500;
   border-radius: 7px;
   padding: 2px 9px;
-  background: #e9f4ed;
-  color: #1e6b56;
+  background: var(--mist);
+  color: var(--ink-mid);
   font-style: normal;
   font-size: 12px;
   flex-shrink: 0;
@@ -75,7 +75,7 @@
   justify-content: space-between;
 }
 .ra-mode {
-  background: #e8ede7;
+  background: var(--mist);
   padding: 4px;
   border-radius: 13px;
   gap: 3px;
@@ -83,15 +83,15 @@
 .ra-mode button {
   font-size: 14px;
   font-weight: 600;
-  color: #63716b;
+  color: var(--ink-soft);
   padding: 7px 15px;
   border-radius: 10px;
   justify-content: center;
 }
 .ra-mode button[aria-pressed='true'] {
   background: white;
-  color: #176651;
-  box-shadow: 0 1px 4px #1c402415;
+  color: var(--ink-mid);
+  box-shadow: 0 1px 4px #12121215;
 }
 .ra-mode svg,
 .ra-match svg {
@@ -101,7 +101,7 @@
 .ra-selects select {
   min-height: 40px;
   max-width: 155px;
-  border-color: #d9e1d9;
+  border-color: var(--rule);
   font-size: 14px;
   cursor: pointer;
 }
@@ -116,7 +116,7 @@
 .ra-lab .ra-muted,
 .ra-audit p {
   font-size: 14px;
-  color: #4e645a;
+  color: var(--ink-mid);
   margin: 13px 0;
   line-height: 1.78;
 }
@@ -138,11 +138,11 @@
 .ra-bars button:hover,
 .ra-bars button[aria-pressed='true'],
 .ra-unknown[aria-pressed='true'] {
-  background: #edf6ef;
+  background: var(--mist);
   color: var(--main);
 }
 .ra-track {
-  background: #f0f2ee;
+  background: var(--mist);
   height: 11px;
   border-radius: 8px;
   overflow: hidden;
@@ -179,7 +179,7 @@
 .ra-item > span {
   text-align: center;
   padding-right: 15px;
-  border-right: 1px solid #e1e9e1;
+  border-right: 1px solid var(--rule);
   font-size: 14px;
   font-weight: 600;
   flex-shrink: 0;
@@ -189,15 +189,15 @@
 }
 .ra-item svg {
   margin-left: auto;
-  color: #7a9387;
+  color: var(--ink-soft);
 }
 .ra-item:hover {
-  background: #f6f8f5;
+  background: var(--paper);
 }
 .ra-item[aria-pressed='true'] {
-  color: #145e50;
-  border-color: #b5dbc7;
-  background: #eef8f2;
+  color: var(--ink-mid);
+  border-color: #c5c5c5;
+  background: var(--mist);
 }
 .ra-detail {
   border-top: 1px solid var(--line);
@@ -223,12 +223,12 @@
   bottom: 0;
   width: 1px;
   left: 13px;
-  background: #dce9df;
+  background: var(--wash);
 }
 .ra-phase > div > span {
   display: grid;
   place-items: center;
-  background: #ebf4ed;
+  background: var(--mist);
   color: var(--main);
   border-radius: 50%;
   width: 26px;
@@ -253,7 +253,7 @@
   margin-top: 10px;
 }
 .ra-factor {
-  border: 1px solid #e5ebe4;
+  border: 1px solid var(--rule);
   padding: 11px 14px;
   border-radius: 12px;
 }
@@ -262,33 +262,33 @@
 }
 .ra-factor p {
   font-size: 13px;
-  color: #586a61;
+  color: var(--ink-soft);
   margin: 3px 0 0;
   line-height: 1.65;
 }
 .ra-factor p.ra-against {
-  color: #80572c;
+  color: var(--ink-mid);
 }
 .ra-factor span {
-  background: #f0f2ef;
-  color: #5f6b67;
+  background: var(--mist);
+  color: var(--ink-soft);
 }
 .ra-factor span[data-state='已确认'] {
-  background: #e7f4ed;
-  color: #166755;
+  background: var(--mist);
+  color: var(--ink-mid);
 }
 .ra-factor span[data-state='有分歧'] {
-  background: #fff1df;
-  color: #875622;
+  background: var(--mist);
+  color: var(--ink-mid);
 }
 .ra-match {
   align-items: flex-start;
   padding: 13px 15px;
-  background: #f2f6ef;
+  background: var(--mist);
   border-radius: 12px;
   font-size: 14px;
   line-height: 1.65;
-  color: #446150;
+  color: var(--ink-mid);
   gap: 9px;
 }
 .ra-match svg {
@@ -321,7 +321,7 @@
 }
 .ra-period span {
   font-size: 13px;
-  color: #68776e;
+  color: var(--ink-soft);
 }
 .ra-opportunity small {
   padding-top: 11px;
@@ -336,7 +336,7 @@
   font-size: 13px;
 }
 .ra-box {
-  background: #f3f7f2;
+  background: var(--mist);
   border-radius: 13px;
   padding: 16px;
   margin: 16px 0;
@@ -348,7 +348,7 @@
 .ra-signal {
   font-size: 15px;
   font-weight: 600;
-  color: #1f715e;
+  color: var(--ink-mid);
   margin: 6px 0;
 }
 .ra-box details {
@@ -356,7 +356,7 @@
 }
 .ra-score {
   font-size: 13px;
-  border-top: 1px solid #dfe6de;
+  border-top: 1px solid var(--rule);
   padding: 6px 0;
 }
 .ra-output .ra-match {
@@ -370,13 +370,13 @@
   gap: 12px;
   padding: 14px;
   border-radius: 13px;
-  background: #f1f7f2;
-  color: #315646;
+  background: var(--mist);
+  color: var(--ink-mid);
   font-size: 14px;
 }
 .ra-questions strong {
   font-size: 14px;
-  color: #136657;
+  color: var(--ink-strong);
 }
 .ra-questions .jt-picks button:not([aria-pressed='true']) {
   background: white;
@@ -389,14 +389,14 @@
   font-size: 14px;
 }
 .ra-toggle {
-  color: #146553;
+  color: var(--ink-mid);
   font-size: 14px;
   font-weight: 600;
 }
 .ra-denied .jt-picks button[aria-pressed='true'] {
-  background: #fff3e3;
-  border-color: #ecd3ae;
-  color: #865522;
+  background: var(--mist);
+  border-color: var(--rule);
+  color: var(--ink-mid);
 }
 .ra-form .ra-details p,
 .ra-details p {

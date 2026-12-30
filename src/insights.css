@@ -60,17 +60,17 @@
 }
 .insHome button {
   border-radius: 16px;
-  background: #efecff;
+  background: var(--mist);
   display: flex;
   text-align: left;
   align-items: center;
   gap: 13px;
   padding: 16px 21px;
-  color: #6740cd;
+  color: var(--ink-mid);
 }
 .insHome button + button {
-  background: #e6f5f3;
-  color: #087c71;
+  background: var(--mist);
+  color: var(--ink-mid);
 }
 .insHome button:hover {
   filter: brightness(0.98);
@@ -85,15 +85,15 @@
   margin-top: 4px;
 }
 .ir {
-  --ink: #252337;
-  --quiet: #686782;
+  --ink: var(--ink-strong);
+  --quiet: var(--ink-soft);
   color: var(--ink);
   font-size: 15px;
   font-variant-numeric: tabular-nums;
 }
 .ir p {
   line-height: 1.78;
-  color: #514f68;
+  color: var(--ink-mid);
   font-size: 14px;
 }
 .ir small,
@@ -126,7 +126,7 @@
 .ir-switch,
 .wr-scenes {
   padding: 4px;
-  border: 1px solid #e4e3f1;
+  border: 1px solid var(--rule);
   border-radius: 15px;
   background: #fff;
   gap: 3px;
@@ -138,18 +138,18 @@
   font-size: 14px;
   font-weight: 600;
   justify-content: center;
-  color: #656580;
+  color: var(--ink-soft);
   border-radius: 11px;
 }
 .ir-switch a[aria-current],
 .wr-scenes button[aria-pressed='true'] {
-  background: #7949e8;
+  background: #303030;
   color: white;
-  box-shadow: 0 2px 5px #6a38db27;
+  box-shadow: 0 2px 5px #12121227;
 }
 .ir-switch a:not([aria-current]):hover,
 .wr-scenes button[aria-pressed='false']:hover {
-  background: #f6f4ff;
+  background: var(--mist);
 }
 .ir-tools {
   margin: 0 0 19px;
@@ -162,7 +162,7 @@
 .wr-controls select {
   appearance: auto;
   background: white;
-  border: 1px solid #dfdff0;
+  border: 1px solid var(--rule);
   padding: 8px 12px;
   border-radius: 10px;
   font-size: 14px;
@@ -178,8 +178,8 @@
   height: 34px;
 }
 .ir-tag {
-  color: #7755bc;
-  background: #eee8ff;
+  color: var(--ink-mid);
+  background: var(--mist);
   font-size: 13px;
   border-radius: 20px;
   padding: 5px 11px;
@@ -215,8 +215,8 @@
 }
 .ir-period button[aria-pressed='true'],
 .wr-feel button[aria-pressed='true'] {
-  color: #673bd3;
-  background: #ebe4ff;
+  color: var(--ink-mid);
+  background: var(--wash);
 }
 .ir-paper {
   border: 1px solid var(--line);
@@ -257,17 +257,17 @@
 .ir-comparison th,
 .ir-comparison td {
   padding: 11px 2px;
-  border-bottom: 1px solid #53447413;
+  border-bottom: 1px solid #12121213;
 }
 .ir-comparison th {
-  color: #5c576d;
+  color: var(--ink-mid);
   font-weight: 500;
 }
 .ir-comparison th:first-child {
   text-align: left;
 }
 .ir-comparison td:nth-child(2) {
-  background: #8064d70d;
+  background: #1212120d;
   font-weight: bold;
 }
 @media (max-width: 950px) {
@@ -285,7 +285,7 @@
   }
   .ir .ir-ai .ir-comparison {
     display: block;
-    background: #f7f8fc;
+    background: var(--paper);
   }
 }
 @media (min-width: 761px) {
@@ -309,8 +309,8 @@
   position: relative;
   overflow: hidden;
   isolation: isolate;
-  background: linear-gradient(117deg, #f1ecff, #f2f3ff);
-  border-color: #e5e2ff;
+  background: linear-gradient(117deg, var(--mist), var(--mist));
+  border-color: var(--rule);
   align-self: stretch;
   display: flex;
   flex-direction: column;
@@ -322,24 +322,24 @@
   z-index: -1;
   right: -98px;
   top: -116px;
-  border: 1px solid #b3a6ed3b;
+  border: 1px solid #1212123b;
   width: 250px;
   height: 250px;
   border-radius: 50%;
   box-shadow:
-    0 0 0 22px #ae98fa0d,
-    0 0 0 48px #ae98fa0a;
+    0 0 0 22px #1212120d,
+    0 0 0 48px #1212120a;
 }
 .ir-review {
-  background: linear-gradient(115deg, #fff3ea, #fff8f2);
-  border-color: #ffe3d3;
+  background: linear-gradient(115deg, var(--mist), var(--paper));
+  border-color: var(--rule);
 }
 .ir-review:after {
   display: none;
 }
 .ir-eyebrow,
 .ir-ai h2 svg {
-  color: #7247cc;
+  color: var(--ink-mid);
 }
 .ir-eyebrow {
   font-size: 14px;
@@ -353,7 +353,7 @@
   margin: 0 1px;
 }
 .ir-review .ir-eyebrow {
-  color: #a34c1f;
+  color: var(--ink-mid);
 }
 .ir-summary h2 {
   font-size: clamp(20px, 1.7vw, 25px);
@@ -390,13 +390,13 @@
 .ir-matches button {
   border-radius: 8px;
   padding: 6px 11px;
-  background: #f2eeff;
-  color: #624ab3;
+  background: var(--mist);
+  color: var(--ink-mid);
   gap: 4px;
   font-size: 13px;
 }
 .ir-matches button:hover {
-  background: #e8e2fc;
+  background: var(--wash);
 }
 .ir-distance {
   font-size: 14px;
@@ -421,7 +421,7 @@
 }
 .ir-sensitivity {
   margin: 13px 0;
-  background: #f6f4ff;
+  background: var(--mist);
   border-radius: 12px;
   padding: 13px 15px;
 }
@@ -430,7 +430,7 @@
   font-weight: 550;
 }
 .ir-sensitivity select {
-  border: 1px solid #e5dffc;
+  border: 1px solid var(--rule);
   border-radius: 8px;
   padding: 6px 8px;
   margin-left: 8px;
@@ -515,7 +515,7 @@
   padding: 18px 0 12px;
 }
 .ir .ir-metric {
-  border-top: 1px solid #ecebf4;
+  border-top: 1px solid var(--rule);
 }
 .ir .ir-metric summary {
   padding: 14px 0;
@@ -552,22 +552,22 @@
 .ir-flag {
   justify-content: center;
   font-size: 13px;
-  background: #f4f4fa;
+  background: var(--mist);
   border-radius: 8px;
   padding: 6px 10px;
-  color: #65657e;
+  color: var(--ink-soft);
   width: max-content;
 }
 .ir-flag[data-flag='true'] {
-  background: #fff0e5;
-  color: #a44314;
+  background: var(--mist);
+  color: var(--ink-mid);
 }
 .ir-metric[open] summary > svg:last-child,
 .wr-notes[open] summary svg {
   transform: rotate(180deg);
 }
 .ir-detail {
-  background: #f7f8fc;
+  background: var(--paper);
   padding: 15px 19px;
   margin-bottom: 13px;
   border-radius: 12px;
@@ -592,7 +592,7 @@
   margin-bottom: 18px;
 }
 .wr-scenes {
-  background: #f6f6fc;
+  background: var(--mist);
   border: none;
   margin-bottom: 20px;
 }
@@ -602,7 +602,7 @@
 .wr-scenes button[aria-pressed='true'] {
   background: #fff;
   color: var(--main);
-  box-shadow: 0 1px 6px #413a7819;
+  box-shadow: 0 1px 6px #12121219;
 }
 .wr-layout {
   display: grid;
@@ -610,7 +610,7 @@
   gap: 32px;
 }
 .wr-room {
-  background: radial-gradient(ellipse at 50% 28%, #e2def7, #eeebff 58%, #e5e3fb);
+  background: radial-gradient(ellipse at 50% 28%, var(--wash), var(--mist) 58%, var(--wash));
   border-radius: 17px;
   position: relative;
   isolation: isolate;
@@ -626,8 +626,8 @@
   top: -1%;
   bottom: -1%;
   width: 119px;
-  background: linear-gradient(90deg, #9091bf, #bbbee4 7%, #c9c8e7 55%, #a5a6ca 91%, #878abb);
-  box-shadow: 12px 4px 29px #67619566;
+  background: linear-gradient(90deg, #878787, #b9b9b9 7%, #d6d6d6 55%, #878787 91%, #595959);
+  box-shadow: 12px 4px 29px #12121266;
 }
 .wr-room > span {
   position: absolute;
@@ -639,31 +639,31 @@
   padding: 4px 12px;
   border-radius: 25px;
   font-size: 12px;
-  color: #544d74;
+  color: var(--ink-mid);
 }
 .wr-watch {
-  background: linear-gradient(133deg, #8a88a5, #fcfcff 16%, #9290ad 42%, #c6c4da 76%, #4f4c69);
+  background: linear-gradient(133deg, #595959, var(--paper) 16%, #878787 42%, #d6d6d6 76%, var(--ink-strong));
   border-radius: 50px;
   padding: 5px;
   position: relative;
   box-shadow:
-    inset -1px -2px 3px #66648b,
-    1px 2px 2px #30284d80,
-    8px 16px 24px #3b316040;
+    inset -1px -2px 3px #303030,
+    1px 2px 2px #12121280,
+    8px 16px 24px #12121240;
 }
 .wr-watch:after {
   content: '';
   width: 8px;
   height: 34px;
-  background: repeating-linear-gradient(#76728c 0px, #dddceb 2px);
+  background: repeating-linear-gradient(#303030 0px, var(--wash) 2px);
   position: absolute;
   right: -7px;
   top: 49px;
   border-radius: 0 5px 5px 0;
-  box-shadow: 1px 2px 4px #4c486641;
+  box-shadow: 1px 2px 4px #12121241;
 }
 .wr-face {
-  border: 6px solid #151522;
+  border: 6px solid var(--ink-mid);
   border-radius: 46px;
   width: 184px;
   min-height: 203px;
@@ -672,7 +672,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #282635, #0c0b14 52%);
+  background: linear-gradient(135deg, #101010, #101010 52%);
   font-size: 12px;
   gap: 5px;
   padding: 13px 14px;
@@ -683,18 +683,18 @@
   font-weight: bold;
 }
 .wr-face > .bar:first-child svg {
-  color: #89ebe2;
+  color: var(--paper);
 }
 .wr-face > div:last-child {
   font-size: 11px;
-  color: #c9baff;
+  color: var(--paper);
   margin-top: 4px;
 }
 .wr-heart {
   display: flex;
   gap: 6px;
   align-items: center;
-  color: #ff7291;
+  color: #cfcfcf;
   font-size: 11px;
 }
 .wr-heart strong {
@@ -705,7 +705,7 @@
 .wr-mini {
   height: 32px;
   width: 140px;
-  background: repeating-linear-gradient(0deg, transparent 0px, transparent 9px, #c4e6ff14 10px);
+  background: repeating-linear-gradient(0deg, transparent 0px, transparent 9px, #ffffff14 10px);
 }
 .wr-read span {
   display: flex;
@@ -714,10 +714,10 @@
 }
 .wr-read svg {
   width: 15px;
-  color: #4ce6d3;
+  color: var(--paper);
 }
 .wr-read span + span svg {
-  color: #d2ef85;
+  color: var(--paper);
 }
 .wr-monitor h2 svg {
   color: var(--main);
@@ -731,25 +731,25 @@
 }
 .wr-picks button {
   gap: 6px;
-  color: #69657f;
+  color: var(--ink-soft);
   padding: 7px 11px;
   font-size: 14px;
   border-radius: 10px;
-  border: 1px solid #f2f0f7;
+  border: 1px solid var(--rule);
 }
 .wr-picks button:first-child svg {
-  color: #f44d79;
+  color: var(--ink-mid);
 }
 .wr-picks button:last-child svg {
-  color: #009882;
+  color: var(--ink-mid);
 }
 .wr-picks button[aria-pressed='true'] {
-  border-color: #e1d7ff;
-  background: #faf9ff;
-  color: #3a3355;
+  border-color: var(--rule);
+  background: var(--paper);
+  color: var(--ink-strong);
 }
 .wr-picks strong {
-  color: #252337;
+  color: var(--ink-strong);
   font-size: 18px;
 }
 .wr-graph {
@@ -762,7 +762,7 @@
 .wr-ticks {
   display: flex;
   justify-content: space-between;
-  color: #7a7894;
+  color: var(--ink-soft);
   font-size: 12px;
 }
 .wr-axes {
@@ -794,9 +794,9 @@
   justify-content: space-between;
   align-items: center;
   font-size: 13px;
-  color: #504b72;
+  color: var(--ink-mid);
   line-height: 1.7;
-  background: #f7f7fd;
+  background: var(--paper);
   border-radius: 12px;
   padding: 12px 16px;
   gap: 8px;
@@ -815,16 +815,16 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #27b99b;
+  background: #878787;
 }
 .wr-counters span:nth-child(2):before {
-  background: #b69cf9;
+  background: #b9b9b9;
 }
 .wr-counters span:nth-child(3):before {
-  background: #f5ba61;
+  background: #b9b9b9;
 }
 .wr-counters span:nth-child(4):before {
-  background: #a7a8b6;
+  background: #878787;
 }
 .ir .wr-notes {
   margin: 17px 0;
@@ -851,12 +851,12 @@
 .wr-feel {
   border-top: 1px solid var(--line);
   padding-top: 15px;
-  color: #5a5878;
+  color: var(--ink-mid);
   gap: 11px;
   font-size: 14px;
 }
 .wr-feel button {
-  background: #f5f5fb;
+  background: var(--mist);
 }
 @media (max-width: 1030px) {
   .ir-grid {

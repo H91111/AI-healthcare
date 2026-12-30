@@ -39,7 +39,7 @@ export function announceSession() {
 
 // The server checks ownership and revision inside the transaction. Serialize
 // consecutive changes (including timer events) against the last committed state.
-export function makeWriter(session: Session | null, demo: Profile) {
+export function makeWriter(session: Session | null, demo: Profile, memoryOnly = false) {
   let current = session?.profile ?? demo
   let version = session?.revision
   let tail = Promise.resolve()
@@ -57,7 +57,7 @@ export function makeWriter(session: Session | null, demo: Profile) {
         version = result.revision
         current = profile
       } else {
-        localStorage.setItem('zhiwei.v4.demo', JSON.stringify(desired))
+        if (!memoryOnly) localStorage.setItem('zhiwei.v4.demo', JSON.stringify(desired))
         current = desired
       }
       return current

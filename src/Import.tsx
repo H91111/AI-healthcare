@@ -23,7 +23,7 @@ function downloadCSV(text: string, name: string) {
 }
 
 export function exportCSV(profile: Profile) {
-  downloadCSV(dailyCSV(profile.days), '知微守护-身体数据-' + dateKey() + '.csv')
+  downloadCSV(dailyCSV(profile.days), '奶蛙-身体数据-' + dateKey() + '.csv')
 }
 
 type Props = {
@@ -124,7 +124,7 @@ export default function ImportData({ profile, close, save }: Props) {
               <b>身体数据模板</b>
               <button
                 className="row"
-                onClick={() => downloadCSV(dailyCSV([]), '知微守护-导入模板.csv')}
+                onClick={() => downloadCSV(dailyCSV([]), '奶蛙-导入模板.csv')}
               >
                 <Download size={16} />
                 下载 CSV 模板

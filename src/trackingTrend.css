@@ -17,16 +17,16 @@
 .ft-trend select {
   max-width: 100%;
   padding: 7px 8px;
-  color: #573692;
+  color: var(--ink-strong);
   font-size: 14px;
-  border: 1px solid #ded5f5;
+  border: 1px solid var(--rule);
   border-radius: 10px;
-  background: #faf8ff;
+  background: var(--paper);
 }
 .ft-plot {
   position: relative;
   display: flex;
-  background: linear-gradient(180deg, #fbfaff, #f6f8fe);
+  background: linear-gradient(180deg, var(--paper), var(--paper));
   height: 126px;
   border-radius: 13px;
   margin: 10px 0 30px;
@@ -36,19 +36,19 @@
   inset: 0;
   width: 100%;
   height: 100%;
-  color: #9873e9;
+  color: var(--ink-mid);
   pointer-events: none;
 }
 .ft-plot button {
   flex: 1;
   position: relative;
-  color: #603bbb;
+  color: var(--ink-mid);
   font-size: 13px;
   border-radius: 10px;
 }
 .ft-plot button[aria-pressed='true'],
 .ft-plot button:hover {
-  background: #7541d710;
+  background: #12121210;
 }
 .ft-plot .ft-number {
   position: absolute;
@@ -61,7 +61,7 @@
   color: var(--quiet);
 }
 .ft-plot button[aria-pressed='true'] .ft-number {
-  color: #6736c2;
+  color: var(--ink-mid);
   font-weight: 650;
 }
 .ft-dot {
@@ -76,8 +76,8 @@
 }
 .ft-dot[data-hollow='true'] {
   background: white;
-  border-color: #79748c;
-  color: #575369;
+  border-color: var(--ink-mid);
+  color: var(--ink-mid);
 }
 .ft-dot b {
   position: absolute;
@@ -96,7 +96,7 @@
   margin-bottom: 7px;
 }
 .ft-trend p b {
-  color: #513891;
+  color: var(--ink-strong);
 }
 @container (max-width:385px) {
   .ft-dot b,

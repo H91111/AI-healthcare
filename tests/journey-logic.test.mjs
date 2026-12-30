@@ -5,7 +5,7 @@ import { interpret, matches, predict, sampleJourney, summarize } from '../src/jo
 const sample = () => sampleJourney('2026-12-30').episodes
 const stamp = (day, start = '12:00') => new Date(day + 'T' + start).toISOString()
 
-test('知痛 · 拾趣：七场球按活动机会去重，时间与身体原因均可保留', () => {
+test('奶蛙：七场球按活动机会去重，时间与身体原因均可保留', () => {
   const episodes = sample()
   assert.deepEqual(
     episodes.map((r) => r.id),

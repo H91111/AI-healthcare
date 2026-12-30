@@ -47,18 +47,19 @@ const sample = {
   recorded: '2024-03-01T02:00:00.000Z',
 }
 
-test('v0.9 会话与 v0.4–v0.8 分离，旧标签页不能误删试用、学习排除标记或同场对照', async (t) => {
+test('奶蛙会话与 v0.4–v0.9.0 分离，旧标签页不能误删试用、学习排除标记或同场对照', async (t) => {
   const { api, restart } = await start(t)
   const a = await api('register', first)
-  assert.match(a.cookie, /^zhitong_v9_session=/)
+  assert.match(a.cookie, /^naiwa_v91_session=/)
   const legacy = [
     'zhiwei_session=',
     'zhitong_session=',
     'zhitong_v6_session=',
     'zhitong_v7_session=',
     'zhitong_v8_session=',
+    'zhitong_v9_session=',
   ]
-    .map((key) => a.cookie.replace('zhitong_v9_session=', key))
+    .map((key) => a.cookie.replace('naiwa_v91_session=', key))
     .join('; ')
   assert.deepEqual((await api('session', undefined, legacy)).data, { user: null })
   const saved = {

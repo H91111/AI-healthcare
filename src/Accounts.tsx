@@ -16,6 +16,7 @@ import { Dialog } from './Dialog'
 import { dateKey, now, type Profile } from './model'
 import { request, type Session } from './session'
 import { exportCSV } from './Import'
+import { Landscape } from './HealthArt'
 
 function Password({ label, name, fresh = false }: { label: string; name: string; fresh?: boolean }) {
   const [visible, toggle] = useState(false)
@@ -47,13 +48,16 @@ type Accepted = (s: Session | null, message: string) => void
 export function SignIn({
   accepted,
   initialRegister = false,
+  pending,
+  wait,
 }: {
+  pending: boolean
+  wait: (value: boolean) => void
   accepted: Accepted
   initialRegister?: boolean
 }) {
   const [register, change] = useState(initialRegister)
   const [error, setError] = useState('')
-  const [pending, wait] = useState(false)
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (pending) return
@@ -75,9 +79,10 @@ export function SignIn({
   return (
     <section className="access">
       <div className="accessStory">
+        <Landscape />
         <div>
           <h1>我的健康档案</h1>
-          <p>把每天的变化，连成自己的健康记录。</p>
+          <p>奶蛙帮你记录每天的活动与感受。</p>
         </div>
         <div className="row">
           <HardDrive size={17} />
@@ -243,7 +248,7 @@ export function backup(profile: Profile) {
   const link = document.createElement('a')
   const file = JSON.stringify({ ...profile, mode: 'personal', version: 9, exportedAt: now() })
   link.href = URL.createObjectURL(new Blob([file], { type: 'application/json' }))
-  link.download = '知痛拾趣-v0.9-个人备份-' + dateKey() + '.json'
+  link.download = '奶蛙-个人备份-' + dateKey() + '.json'
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 1500)
 }

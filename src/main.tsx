@@ -48,7 +48,10 @@ import { snapshot, type FollowUp } from './followup'
 import type { Entry } from './model'
 import type { Report } from './insight'
 import './tracking.css'
+import { Landscape } from './HealthArt'
+import { Atmosphere, embedded, Mark, productTitle, VisualProvider } from './Visuals'
 import { JourneyApp, initialJourney } from './journey/JourneyApp'
+import './mono.css'
 
 const pages = [
   '今日概览',
@@ -85,9 +88,10 @@ const paths = [
 ]
 const pageFromURL = () => {
   const index = paths.indexOf(location.hash.slice(1).split('/')[0])
-  return index === -1 ? 8 : index
+  return index === -1 || (embedded && index === 4) ? 8 : index
 }
 function demoData(): Profile {
+  if (embedded) return blank('demo')
   try {
     const raw = localStorage.getItem('zhiwei.v4.demo')
     if (raw) return JSON.parse(raw)
@@ -110,7 +114,7 @@ function App({
 }) {
   const mode = session ? 'personal' : 'demo'
   const [p, setProfile] = useState(() => session?.profile ?? demoData())
-  const [write] = useState(() => makeWriter(session, p))
+  const [write] = useState(() => makeWriter(session, p, embedded))
   const initial = useMemo(() => initialJourney(!session, dateKey()), [session])
   const [page, setPage] = useState(pageFromURL)
   const [period, setPeriod] = useState<Period>(14)
@@ -124,6 +128,7 @@ function App({
   const [failure, fail] = useState<{ detail: string; draft?: Profile; stale: boolean } | null>(null)
   const pending = useRef(0)
   const [busy, setBusy] = useState(false)
+  const [signingIn, setSigningIn] = useState(false)
   // Keep an inactive tab from showing a revoked account after password changes.
   useEffect(() => {
     if (!session) return
@@ -159,7 +164,7 @@ function App({
     }
   }, [])
   useEffect(() => {
-    document.title = (page >= 8 ? '知痛·拾趣' : '知微守护') + ' · ' + pages[page]
+    document.title = productTitle + ' · ' + pages[page]
   }, [page])
   useEffect(() => {
     const leaving = (e: BeforeUnloadEvent) => {
@@ -293,73 +298,62 @@ function App({
         />
       ) : (
         <>
-          <header className="topbar">
+          <header className="topbar" inert={signingIn}>
             <div className="shell bar">
               <button className="brand row" onClick={() => go(0)}>
-                <svg viewBox="0 0 46 42" width="40" aria-hidden="true">
-                  <defs>
-                    <linearGradient id="violet" x1="0" x2=".8" y1="0" y2="1">
-                      <stop stopColor="#ae7dff" />
-                      <stop offset="1" stopColor="#7141eb" />
-                    </linearGradient>
-                  </defs>
-                  <path d="M23 40 4 22C-9 7 12-8 23 6 35-8 55 7 42 22Z" fill="url(#violet)" />
-                  <path
-                    d="M1 20h12l4 5 5-15 5 20 4-10h14"
-                    fill="none"
-                    stroke="#fff"
-                    strokeWidth="2.35"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-                知微守护
+                <Mark />
+                奶蛙
               </button>
               <nav aria-label="主导航">
-                {[0, 5, 1, 2, 3, 4].map((i) => {
-                  const name = pages[i]
-                  const Icon = icons[i]
-                  return (
-                    <a
-                      key={name}
-                      className="row"
-                      href={'#' + paths[i]}
-                      aria-current={page === i || (i === 5 && page >= 5) ? 'page' : undefined}
-                      aria-label={name}
-                    >
-                      <Icon size={20} />
-                      <span>{name}</span>
-                      <span className="navShort">
-                        {['首页', '记录', '探索', '守护', '档案', '分析'][i]}
-                      </span>
-                    </a>
-                  )
-                })}
+                {[0, 5, 1, 2, 3, 4]
+                  .filter((i) => !embedded || i !== 4)
+                  .map((i) => {
+                    const name = pages[i]
+                    const Icon = icons[i]
+                    return (
+                      <a
+                        key={name}
+                        className="row"
+                        href={'#' + paths[i]}
+                        aria-current={page === i || (i === 5 && page >= 5) ? 'page' : undefined}
+                        aria-label={name}
+                      >
+                        <Icon size={20} />
+                        <span>{name}</span>
+                        <span className="navShort">
+                          {['首页', '记录', '探索', '守护', '档案', '分析'][i]}
+                        </span>
+                      </a>
+                    )
+                  })}
               </nav>
               <div className="tools row">
-                <button
-                  disabled={busy}
-                  className="mode row"
-                  onClick={() => (session ? show('account') : go(4))}
-                >
-                  {session ? <NotebookPen /> : <UserRound />}
-                  {session ? (
-                    <>
-                      <span className="userLabel">{session.user.username}</span>
-                      <ChevronDown size={16} />
-                    </>
-                  ) : (
-                    '登录 / 注册'
-                  )}
-                </button>
+                {!embedded && (
+                  <button
+                    disabled={busy}
+                    className="mode row"
+                    onClick={() => (session ? show('account') : go(4))}
+                  >
+                    {session ? <NotebookPen /> : <UserRound />}
+                    {session ? (
+                      <>
+                        <span className="userLabel">{session.user.username}</span>
+                        <ChevronDown size={16} />
+                      </>
+                    ) : (
+                      '登录 / 注册'
+                    )}
+                  </button>
+                )}
                 <button className="iconButton" onClick={() => show('settings')} aria-label="偏好与数据">
                   <Cog size={23} />
                 </button>
               </div>
             </div>
           </header>
-          <div className="jt-return">
+          <div className="jt-return" inert={signingIn}>
             <div className="shell">
-              <a href="#journey">‹　返回知痛·拾趣</a>
+              <a href="#journey">‹　返回活动手记</a>
               <span>健康中心</span>
             </div>
           </div>
@@ -372,6 +366,7 @@ function App({
             {page === 0 && (
               <>
                 <section className="hero">
+                  <Landscape />
                   <div className="date row">
                     <CalendarDays size={19} />
                     {todayLabel}
@@ -467,9 +462,11 @@ function App({
                 </div>
                 <ActivityList list={options.slice(0, 3)} select={show} />
                 <footer>
-                  {mode === 'demo'
-                    ? '当前为演示档案，登录后可使用独立的个人档案。'
-                    : '个人记录保存于本机数据库。'}{' '}
+                  {embedded
+                    ? '独立演示，刷新后清空。'
+                    : mode === 'demo'
+                      ? '当前为演示档案，登录后可使用独立的个人档案。'
+                      : '个人记录保存于本机数据库。'}{' '}
                   暂未连接穿戴设备。
                 </footer>
               </>
@@ -565,7 +562,7 @@ function App({
               (session ? (
                 <Health profile={p} username={session.user.username} save={update} open={show} />
               ) : (
-                <SignIn accepted={accepted} />
+                <SignIn accepted={accepted} pending={signingIn} wait={setSigningIn} />
               ))}
           </main>
         </>
@@ -681,15 +678,16 @@ function Root() {
   useEffect(() => {
     let alive = true
     const changed = (e: StorageEvent) => {
-      if (e.key === 'zhiwei.sessionChanged') location.reload()
+      if (!embedded && e.key === 'zhiwei.sessionChanged') location.reload()
     }
     const showPage = (event: PageTransitionEvent) => {
       if (event.persisted) location.reload()
     }
     window.addEventListener('storage', changed)
     window.addEventListener('pageshow', showPage)
-    if (location.protocol === 'file:')
-      setError('此版本需要本机数据库。请回到解压后的目录，双击「启动知痛拾趣.cmd」。')
+    if (embedded) setCurrent({ session: null, message: '', version: 0 })
+    else if (location.protocol === 'file:')
+      setError('此版本需要本机数据库。请回到解压后的目录，双击「启动奶蛙.cmd」。')
     else
       currentSession()
         .then((session) => {
@@ -705,7 +703,7 @@ function Root() {
   if (!current)
     return (
       <main className="shell loader">
-        <h1>知微守护</h1>
+        <h1>奶蛙</h1>
         <p>{error || '正在读取本机档案…'}</p>
         {error && location.protocol !== 'file:' && (
           <button className="primary" onClick={() => location.reload()}>
@@ -729,4 +727,9 @@ function Root() {
     />
   )
 }
-createRoot(document.getElementById('root')!).render(<Root />)
+createRoot(document.getElementById('root')!).render(
+  <VisualProvider>
+    <Atmosphere />
+    <Root />
+  </VisualProvider>,
+)

@@ -1,3 +1,4 @@
+import { embedded, MotionOption, productTitle } from './Visuals'
 import { useState } from 'react'
 import { Check, FileDown, Frown, Laugh, Meh, Smile, Angry, Trash2, FileUp } from 'lucide-react'
 import {
@@ -218,6 +219,7 @@ export function Settings({
   const [personalize, setPersonalize] = useState(profile.personalize)
   return (
     <Dialog title="偏好与数据" close={close}>
+      <p className="hint">{productTitle}</p>
       <label className="field">
         称呼
         <input value={name} maxLength={8} onChange={(e) => setName(e.target.value)} />
@@ -245,8 +247,11 @@ export function Settings({
       >
         保存设置
       </button>
+      <MotionOption />
       <h3>{mode === 'personal' ? '个人数据' : '演示数据'}</h3>
-      {mode === 'personal' ? (
+      {embedded ? (
+        <p className="hint">嵌入演示只在本页内存中运行，刷新即清空。</p>
+      ) : mode === 'personal' ? (
         <>
           <p className="hint">登录档案保存在此电脑的数据库中。完整备份可在另一台电脑恢复。</p>
           <div className="row two">
