@@ -122,50 +122,11 @@ export function predict(item: Episode, episodes: Episode[]) {
   }
 }
 
-// Deliberately small, local phrase rules for *suggestions* after the user
-// speaks. A match is never written to Episode.reasons without confirmation.
+import { readNote } from './language.ts'
+
 export function interpret(text: string): Reason[] {
-  const suggested = new Set<Reason>()
-  const clauses = text.trim().split(/[，。！？；、,;.!?\n]|但是?|不过|只是|就是|而是|而且|并且|同时/)
-  let previousPain = false
-  for (const clause of clauses) {
-    const part = clause.replace(/\s/g, '')
-    if (!part || /不是|并非|并不因为|与.+无关|没有影响|没影响/.test(part)) continue
-    const body = /痛|疼|不适|不舒服|不太舒服/.test(part) && !/不适合|痛快|心疼/.test(part)
-    const concern = /害怕|怕|担心|顾虑|不敢/.test(part)
-    const historical = /上次|以前|曾经|之后才|后来才/.test(part)
-    const noPain =
-      /不(?:太)?[疼痛]|没(?:有)?(?:感觉到|感觉|觉得)?(?:任何)?(?:不适|不舒服|疼|痛)|无(?:明显)?(?:不适|疼|痛)/.test(
-        part,
-      )
-    if (
-      (body || (previousPain && part.includes('不敢'))) &&
-      concern &&
-      !/不怕|不害怕|不担心|没(?:有)?顾虑|没(?:有)?担心/.test(part)
-    ) {
-      suggested.add('担心再痛')
-    }
-    if (body && !concern && !noPain && !historical) suggested.add('当时不适')
-    previousPain = historical && body && !noPain
-    if (
-      /没(?:有)?(?:时间|空)|抽不出|时间不足|时间不够|时间冲突|撞课|补课|上课|有课|考试|赶实验|实验课|忙|赶作业/.test(
-        part,
-      ) &&
-      !/不忙|没(?:有)?(?:上课|考试|实验课|时间冲突)|时间没(?:有)?冲突/.test(part)
-    )
-      suggested.add('时间冲突')
-    if (
-      /没(?:有)?兴趣|不再?喜欢|不感兴趣|想换(?:个)?(?:爱好|兴趣)|更喜欢|更想/.test(part) &&
-      !/没(?:有)?不喜欢/.test(part)
-    ) {
-      suggested.add('兴趣变化')
-    }
-    if (/没(?:有)?(?:场地|人组织|人约|队友)|场地关闭|场馆关闭|球场关闭|队友没来|球馆关门/.test(part)) {
-      suggested.add('场地或同伴')
-    }
-    if (/心情不好|心情差|没心情|没精力|太累|很累|疲惫/.test(part)) suggested.add('情绪或精力')
-  }
-  return reasons.filter((reason) => suggested.has(reason))
+  const parsed = readNote(text)
+  return reasons.filter((r) => !!parsed.support[r])
 }
 
 export function sampleJourney(today: string): Journey {

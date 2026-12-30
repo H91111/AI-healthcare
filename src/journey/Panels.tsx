@@ -13,6 +13,8 @@ import { Dialog } from '../Dialog'
 import { dateKey, stamp } from '../model'
 import { wishes, type Interest, type Episode, type Journey } from './types'
 import { matches, summarize } from './logic'
+import { confirmations } from './attribution'
+import { SnapshotCard } from './Reasons'
 import { fresh, changed, known } from './Editor'
 import { compareWindows, nextChoices } from './choices'
 
@@ -89,7 +91,7 @@ export function Detail({
             </div>
             {changed(e.outcome) && (
               <div>
-                <strong>本人确认</strong>　{e.reasons.join('、') || '原因待确认'}
+                <strong>本人确认</strong>　{confirmations(e)}
               </div>
             )}
             {e.joy != null || e.again ? (
@@ -137,20 +139,12 @@ export function Detail({
             )}
           </div>
         )}
-        {personalize && e.snapshot && (
-          <details className="jt-rules">
-            <summary>查看确认前的规则线索</summary>
-            <p>
-              {e.snapshot.hints.length
-                ? '当时待核实的因素有' + e.snapshot.hints.join('、') + '。'
-                : '当时没有足够线索。'}
-              只参考已填的日程冲突、原本意愿及早期同类不适，不计入就诊摘要。
-            </p>
-            <small>
-              生成于 {stamp(e.snapshot.at)} · {e.snapshot.version}
-              {Date.parse(e.createdAt) > Date.parse(e.day + 'T' + e.start) ? ' · 补录计划' : ''}
-            </small>
-          </details>
+        {personalize && e.snapshot && <SnapshotCard row={e} />}
+        {changed(e.outcome) && (
+          <a className="jt-link" href={'#reasons/' + encodeURIComponent(e.id)}>
+            分析这次计划变化
+            <ChevronRight size={16} />
+          </a>
         )}
         {personalize && changed(e.outcome) && options.length > 0 && (
           <div className="jt-next">
@@ -548,7 +542,7 @@ export function Visit({ data, demo, today }: { data: Journey; demo: boolean; tod
               .filter((e) => changed(e.outcome))
               .map((e) => (
                 <p key={e.id}>
-                  {e.day} {e.start}　{e.activity} · {e.outcome}　{e.reasons.join('、') || '未确认'}
+                  {e.day} {e.start}　{e.activity} · {e.outcome}　{confirmations(e)}
                 </p>
               ))}
           </>

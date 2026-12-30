@@ -38,6 +38,18 @@ function retestCount(profile: Profile) {
   return profile.followUps?.reduce((count, item) => count + item.retests.length, 0) ?? 0
 }
 
+function feedbackCount(profile: Profile) {
+  return (
+    profile.journey?.episodes.filter(
+      (e) =>
+        e.reasons.length ||
+        e.denied?.length ||
+        e.unsure ||
+        (e.answers && Object.keys(e.answers).length),
+    ).length ?? 0
+  )
+}
+
 export default function ImportData({ profile, close, save }: Props) {
   const input = useRef<HTMLInputElement>(null)
   const [file, setFile] = useState<Parsed>()
@@ -100,7 +112,7 @@ export default function ImportData({ profile, close, save }: Props) {
         {!file && (
           <>
             <p className="hint">
-              用 CSV 补充身体记录，或用 v0.1 至 v0.5 的个人 JSON 备份恢复完整档案。确认前不会写入数据。
+              用 CSV 补充身体记录，或用 v0.1 至 v0.6 的个人 JSON 备份恢复完整档案。确认前不会写入数据。
             </p>
             <button className="importSelect" onClick={() => input.current?.click()} disabled={reading}>
               <FileUp size={28} />
@@ -258,6 +270,11 @@ export default function ImportData({ profile, close, save }: Props) {
                     <td>{backup.journey?.episodes.length ?? 0}</td>
                   </tr>
                   <tr>
+                    <td>含原因反馈的手记</td>
+                    <td>{feedbackCount(profile)}</td>
+                    <td>{feedbackCount(backup)}</td>
+                  </tr>
+                  <tr>
                     <td>兴趣档案</td>
                     <td>{profile.journey?.interests.length ?? 0}</td>
                     <td>{backup.journey?.interests.length ?? 0}</td>
@@ -288,7 +305,7 @@ export default function ImportData({ profile, close, save }: Props) {
               </table>
             </div>
             <p className="hint">
-              恢复会替换当前档案、所有记录和偏好。备份中没有的内容会清除，包括活动手记、兴趣、康复安排、跟踪与提醒。登录账号和密码保持不变。
+              恢复会替换当前档案、所有记录和偏好。备份中没有的内容会清除，包括活动手记、原因反馈与分析快照、兴趣、康复安排、跟踪与提醒。登录账号和密码保持不变。
             </p>
             <label className="importConfirm">
               <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} />

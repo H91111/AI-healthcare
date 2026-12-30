@@ -47,25 +47,53 @@ const sample = {
   recorded: '2024-03-01T02:00:00.000Z',
 }
 
-test('v0.5 会话与旧版分离，旧标签页重新登录后也不能用完整快照误删活动手记', async (t) => {
+test('v0.6 会话与 v0.4、v0.5 分离，旧标签页重新登录后也不能误删活动手记或原因反馈', async (t) => {
   const { api } = await start(t)
   const a = await api('register', first)
-  assert.match(a.cookie, /^zhitong_session=/)
-  const legacy = a.cookie.replace('zhitong_session=', 'zhiwei_session=')
+  assert.match(a.cookie, /^zhitong_v6_session=/)
+  const legacy =
+    a.cookie.replace('zhitong_v6_session=', 'zhiwei_session=') +
+    '; ' +
+    a.cookie.replace('zhitong_v6_session=', 'zhitong_session=')
   assert.deepEqual((await api('session', undefined, legacy)).data, { user: null })
   const saved = {
     ...a.data.profile,
     journey: {
       interests: [{ name: '篮球', goal: '与同学一起打球', wish: '还想参加' }],
-      episodes: [{
-        id: crypto.randomUUID(), activity: '篮球', day: sample.date, start: '17:00',
-        minutes: 50, intent: '想参加', conflict: false, outcome: '照常', actual: 50,
-        feeling: '无不适', reasons: [], note: '', createdAt: sample.recorded, updatedAt: sample.recorded,
-      }],
+      episodes: [
+        {
+          id: crypto.randomUUID(),
+          activity: '篮球',
+          day: sample.date,
+          start: '17:00',
+          minutes: 50,
+          intent: '想参加',
+          conflict: true,
+          outcome: '缩短',
+          actual: 20,
+          feeling: '无不适',
+          reasons: ['时间冲突'],
+          denied: ['当时不适'],
+          primary: '时间冲突',
+          answers: { worry: '没有' },
+          note: '',
+          createdAt: sample.recorded,
+          updatedAt: sample.recorded,
+          snapshot: {
+            version: 'personal-v1',
+            features: [1, 0],
+            first: true,
+            learned: [],
+            hints: ['时间冲突'],
+            evidence: ['已知有课'],
+            at: sample.recorded,
+          },
+        },
+      ],
     },
   }
   const userId = a.data.user.id
-  const write = { userId, revision: 0, clientVersion: 5, profile: saved }
+  const write = { userId, revision: 0, clientVersion: 6, profile: saved }
   assert.equal((await api('profile', write, a.cookie)).status, 200)
   const reopened = await api('login', first, legacy)
   const both = legacy + '; ' + reopened.cookie
@@ -74,10 +102,18 @@ test('v0.5 会话与旧版分离，旧标签页重新登录后也不能用完整
   const refused = await api('profile', stripped, both)
   assert.equal(refused.status, 409)
   assert.match(refused.data.error, /版本过旧/)
+  const old = structuredClone(saved)
+  const entry = old.journey.episodes[0]
+  delete entry.denied
+  delete entry.primary
+  delete entry.answers
+  delete entry.snapshot
+  const v5 = { ...stripped, profile: old, clientVersion: 5 }
+  assert.equal((await api('profile', v5, both)).status, 409)
   assert.deepEqual((await api('session', undefined, both)).data, reopened.data)
   // The same request from an aware client represents a confirmed reset or
   // restoration of a v0.4 backup. It must still obey the revision check.
-  const reset = { ...stripped, clientVersion: 5 }
+  const reset = { ...stripped, clientVersion: 6 }
   assert.equal((await api('profile', { ...reset, revision: 0 }, both)).status, 409)
   assert.equal((await api('profile', reset, both)).status, 200)
   assert.deepEqual((await api('session', undefined, both)).data.profile, a.data.profile)
@@ -279,7 +315,8 @@ test('复测不覆盖初值，旧日数据删除后跟踪仍可重启读取，�
 test('只修改偏好不会重写日记录，混合保存只写入变更日期', async (t) => {
   const { api, dbPath } = await start(t)
   const { cookie, data } = await api('register', first)
-  const save = (revision, profile) => api('profile', { userId: data.user.id, revision, profile }, cookie)
+  const save = (revision, profile) =>
+    api('profile', { userId: data.user.id, revision, profile }, cookie)
   const changed = { ...sample, date: '2024-03-01' }
   const removed = { ...sample, date: '2024-03-02' }
   const profile = { ...data.profile, days: [sample, changed, removed] }

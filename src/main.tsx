@@ -63,6 +63,7 @@ const pages = [
   '兴趣档案',
   '康复安排',
   '就诊摘要',
+  '原因分析',
 ]
 const icons = [House, ChartNoAxesColumn, Compass, ShieldCheck, UserRound, ScanHeart]
 const paths = [
@@ -78,9 +79,10 @@ const paths = [
   'interests',
   'care',
   'visit',
+  'reasons',
 ]
 const pageFromURL = () => {
-  const index = paths.indexOf(location.hash.slice(1))
+  const index = paths.indexOf(location.hash.slice(1).split('/')[0])
   return index === -1 ? 8 : index
 }
 function demoData(): Profile {

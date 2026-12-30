@@ -188,14 +188,14 @@ export function parseBackup(text: string): Profile {
   try {
     data = JSON.parse(text.replace(/^\uFEFF/, ''))
   } catch {
-    throw new Error('无法解析 JSON，请使用知微守护导出的完整备份文件。')
+    throw new Error('无法解析 JSON，请使用知痛拾趣或旧版知微守护导出的完整备份文件。')
   }
   if (!data || typeof data !== 'object' || Array.isArray(data))
     throw new Error('文件不是有效的个人档案备份。')
   const { mode, version, exportedAt, ...profile } = data as Record<string, unknown>
   if (mode !== 'personal') throw new Error('仅支持个人模式的备份，不能恢复演示档案。')
-  if (version !== undefined && version !== 2 && version !== 3 && version !== 4 && version !== 5)
-    throw new Error('暂不支持此备份版本，请使用 v0.1 至 v0.5 的个人备份。')
+  if (version !== undefined && (typeof version !== 'number' || ![2, 3, 4, 5, 6].includes(version)))
+    throw new Error('暂不支持此备份版本，请使用 v0.1 至 v0.6 的个人备份。')
   return validateProfile(profile)
 }
 

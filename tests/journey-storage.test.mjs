@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { DatabaseSync } from 'node:sqlite'
 import { createProfile, validateProfile } from '../server/schema.ts'
 import { openStore } from '../server/storage.mjs'
+import { parseBackup } from '../src/importer.ts'
 
 const stamp = '2024-03-01T10:00:00.000Z'
 const future = '2099-01-01'
@@ -44,6 +45,97 @@ const care = {
 }
 const journal = { interests: [interest], episodes: [episode], care }
 const profile = (journey) => validateProfile({ ...createProfile(), journey })
+
+const analyzed = {
+  ...episode,
+  denied: ['担心再痛', '兴趣变化'],
+  primary: '时间冲突',
+  unsure: false,
+  answers: { onset: '之前或当时', free: '不能', worry: '没有', desire: '仍然想' },
+  snapshot: {
+    at: stamp,
+    hints: ['时间冲突', '当时不适'],
+    version: 'personal-v1',
+    features: [1, 0, -0.3, 0.625],
+    first: true,
+    learned: ['时间冲突'],
+    evidence: ['活动前有课'],
+  },
+}
+
+test('v0.4 至 v0.6 备份可恢复，保留确认、排除、未答、原始快照与主因', () => {
+  const from = (version, fields) =>
+    parseBackup(JSON.stringify({ version, mode: 'personal', ...fields }))
+  const v4 = createProfile()
+  assert.deepEqual(from(4, v4), v4)
+  const v5 = { ...v4, journey: journal }
+  assert.deepEqual(from(5, v5), v5)
+  const unknown = {
+    ...episode,
+    id: crypto.randomUUID(),
+    reasons: [],
+    denied: ['当时不适'],
+    unsure: true,
+    answers: { onset: '之后才有' },
+    snapshot: { ...analyzed.snapshot, first: false },
+  }
+  const v6 = {
+    ...v4,
+    journey: {
+      ...journal,
+      episodes: [episode, analyzed, unknown].map((row) => ({ ...row, id: crypto.randomUUID() })),
+    },
+  }
+  assert.deepEqual(from(6, v6), v6)
+  const store = openStore(':memory:')
+  try {
+    store.addAccount('x', 'test', new Uint8Array(16), new Uint8Array(64), v4)
+    assert.equal(
+      store.transaction(() => store.replace('x', 0, from(6, v6))),
+      true,
+    )
+    assert.deepEqual(store.read('x').profile, v6)
+  } finally {
+    store.close()
+  }
+})
+
+test('活动归因校验拒绝标签冲突、无效追问、异常特征与时序错误', () => {
+  const read = (changes) => profile({ ...journal, episodes: [{ ...analyzed, ...changes }] })
+  const invalid = [
+    { outcome: '照常' },
+    { primary: '其他' },
+    { unsure: true },
+    { unsure: '是' },
+    { denied: ['时间冲突'] },
+    { denied: ['兴趣变化', '兴趣变化'] },
+    { denied: ['非法'] },
+    { answers: { onset: '之后才有' } },
+    { answers: { worry: '没有' }, denied: [], reasons: ['时间冲突', '担心再痛'] },
+    { answers: { onset: '没注意' } },
+    { answers: { free: '不确定' } },
+    { answers: { worry: false } },
+    { answers: { desire: '错误' } },
+  ]
+  for (const patch of [
+    { version: 'rules-v1' },
+    { version: 'other' },
+    { demo: true },
+    { features: undefined },
+    { features: [] },
+    { features: Array(33).fill(1) },
+    { features: [NaN] },
+    { features: [-11] },
+    { features: ['1'] },
+    { learned: ['不确定'] },
+    { first: 'false' },
+    { evidence: Array(7).fill('线索') },
+    { evidence: ['a'.repeat(101)] },
+    { at: '2024-02-29T11:00:00Z' },
+  ])
+    invalid.push({ snapshot: { ...analyzed.snapshot, ...patch } })
+  for (const changes of invalid) assert.throws(() => read(changes), JSON.stringify(changes))
+})
 
 test('兴趣与活动档案校验保留多选、明确无痛、缺失和未来计划，拒绝演示或矛盾反馈', () => {
   const { pain, actual, joy, again, snapshot, ...basic } = episode

@@ -270,6 +270,94 @@ function reasonList(value: unknown) {
   return distinct(values, '影响因素')
 }
 
+// Confirmation, explicit rejection and an unanswered question are different
+// observations. Preserve missing keys instead of turning them into negatives.
+function readAttribution(row: Record<string, unknown>, entry: Episode) {
+  const changed = ['缩短', '换方式', '没去'].includes(entry.outcome)
+  if (
+    row.denied !== undefined ||
+    row.primary !== undefined ||
+    row.unsure !== undefined ||
+    row.answers !== undefined
+  ) {
+    requireThat(changed, '只有缩短、换方式或没去的活动可以填写计划变化原因')
+    if (row.denied !== undefined) {
+      entry.denied = reasonList(row.denied)
+      requireThat(!entry.denied.some((r) => entry.reasons.includes(r)), '同一原因不能既确认又排除')
+    }
+    if (row.primary !== undefined) {
+      entry.primary = oneOf(row.primary, reasons, '主要原因')
+      requireThat(entry.reasons.includes(entry.primary), '主要原因须为本人已确认的原因')
+    }
+    if (row.unsure !== undefined) {
+      requireThat(typeof row.unsure === 'boolean', '原因不确定标记无效')
+      requireThat(!row.unsure || !entry.reasons.length, '不确定原因时不能同时确认影响因素')
+      entry.unsure = row.unsure
+    }
+    if (row.answers !== undefined) {
+      const answers = obj(row.answers, '追问反馈')
+      entry.answers = {}
+      if (answers.onset !== undefined) {
+        const onset = oneOf(
+          answers.onset,
+          ['之前或当时', '之后才有', '记不清'] as const,
+          '不适出现时间',
+        )
+        requireThat(
+          onset !== '之后才有' || !entry.reasons.includes('当时不适'),
+          '事后才出现的不适不能作为当时原因',
+        )
+        entry.answers.onset = onset
+      }
+      if (answers.worry !== undefined) {
+        const worry = oneOf(answers.worry, ['有', '没有', '说不准'] as const, '再次疼痛顾虑')
+        requireThat(
+          worry !== '没有' || !entry.reasons.includes('担心再痛'),
+          '没有相关顾虑时不能同时选择担心再痛',
+        )
+        entry.answers.worry = worry
+      }
+      if (answers.free !== undefined)
+        entry.answers.free = oneOf(answers.free, ['能', '不能', '说不准'] as const, '时间条件')
+      if (answers.desire !== undefined)
+        entry.answers.desire = oneOf(
+          answers.desire,
+          ['仍然想', '想换一项', '说不准'] as const,
+          '参与意愿',
+        )
+    }
+  }
+  if (row.snapshot === undefined) return
+  const snap = obj(row.snapshot, '分析快照')
+  requireThat(!snap.demo, '不能导入演示快照')
+  const at = time(snap.at)
+  requireThat(at <= entry.updatedAt, '分析快照晚于记录更新时间')
+  const version = oneOf(snap.version, ['rules-v1', 'personal-v1'] as const, '分析版本')
+  entry.snapshot = { at, hints: reasonList(snap.hints), version }
+  if (version === 'rules-v1') {
+    requireThat(
+      snap.features === undefined &&
+        snap.learned === undefined &&
+        snap.first === undefined &&
+        snap.evidence === undefined,
+      '旧版快照不能包含新版特征',
+    )
+    return
+  }
+  requireThat(changed, '个人模型快照仅用于计划发生变化的活动')
+  requireThat(at >= entry.createdAt, '个人模型快照早于活动录入时间')
+  const features = list(snap.features, '分析特征', 32)
+  requireThat(features.length, '分析特征不能为空')
+  entry.snapshot.features = features.map((v) => range(v, '分析特征值', -10, 10))
+  if (snap.learned !== undefined) entry.snapshot.learned = reasonList(snap.learned)
+  if (snap.first !== undefined) {
+    requireThat(typeof snap.first === 'boolean', '初次分析标记无效')
+    entry.snapshot.first = snap.first
+  }
+  if (snap.evidence !== undefined)
+    entry.snapshot.evidence = list(snap.evidence, '分析依据', 6).map((v) => text(v, '分析依据', 100))
+}
+
 // Planned times are local wall-clock values. Capture one cutoff per request
 // and compare the separate UTC recording timestamps in UTC.
 function readJourney(input: unknown): Journey {
@@ -360,17 +448,7 @@ function readJourney(input: unknown): Journey {
     }
     if (row.joy !== undefined) entry.joy = range(row.joy, '乐趣评分', 1, 5, true)
     if (row.again !== undefined) entry.again = oneOf(row.again, wishes, '后续意愿')
-    if (row.snapshot !== undefined) {
-      const snap = obj(row.snapshot, '分析快照')
-      requireThat(!snap.demo, '不能导入演示快照')
-      const at = time(snap.at)
-      requireThat(at <= entry.updatedAt, '分析快照晚于记录更新时间')
-      entry.snapshot = {
-        at,
-        hints: reasonList(snap.hints),
-        version: text(snap.version, '分析版本', 40),
-      }
-    }
+    readAttribution(row, entry)
     return entry
   })
   distinct(

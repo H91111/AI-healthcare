@@ -35,7 +35,25 @@ export type Episode = {
   reasons: Reason[] // only explicitly confirmed
   joy?: number // 1..5
   again?: Wish
-  snapshot?: { at: string; hints: Reason[]; version: string } // frozen before reason confirmation
+  // Explicit feedback only. Missing labels remain unknown for the personal model.
+  denied?: Reason[]
+  primary?: Reason
+  unsure?: boolean
+  answers?: {
+    onset?: '之前或当时' | '之后才有' | '记不清'
+    free?: '能' | '不能' | '说不准'
+    desire?: '仍然想' | '想换一项' | '说不准'
+    worry?: '有' | '没有' | '说不准'
+  }
+  snapshot?: {
+    at: string
+    hints: Reason[]
+    version: string
+    features?: number[]
+    learned?: Reason[]
+    first?: boolean
+    evidence?: string[]
+  }
   createdAt: string // ISO UTC
   updatedAt: string
   demo?: true

@@ -29,11 +29,35 @@ import { Editor, fresh, WatchDemo, changed } from './Editor'
 import { Detail, Interests, Visit } from './Panels'
 import Care from './Care'
 import './journey.css'
+import { Reasons } from './Reasons'
+import { freeze, isChange } from './attribution'
+import './reasons.css'
 
+function newSample(today: string) {
+  const data = sampleJourney(today)
+  const rows: Episode[] = []
+  for (const e of data.episodes) {
+    if (isChange(e)) {
+      e.snapshot = freeze(e, rows, e.snapshot!.at)
+      if (e.id === 'A3') {
+        e.denied = ['当时不适']
+        e.answers = { free: '不能' }
+      }
+      if (e.id === 'A4') e.answers = { onset: '之前或当时' }
+      if (e.id === 'A5') {
+        e.answers = { worry: '有', desire: '仍然想' }
+        e.denied = ['当时不适']
+      }
+      if (e.id === 'A6') e.answers = { onset: '之前或当时' }
+    }
+    rows.push(e)
+  }
+  return data
+}
 export function initialJourney(demo: boolean, today: string): Journey {
   if (!demo) return { interests: [], episodes: [] }
   return {
-    ...sampleJourney(today),
+    ...newSample(today),
     care: {
       task: '完成医生交代的康复任务',
       limits: '仅按已核对的计划执行，不自行加量或换动作',
@@ -64,6 +88,7 @@ const tabs = [
   ['interests', '兴趣档案'],
   ['care', '康复安排'],
   ['visit', '就诊摘要'],
+  ['reasons', '原因分析'],
 ]
 const grades: Record<Episode['outcome'], [string, string]> = {
   照常: ['#277b65', '照常参与'],
@@ -260,6 +285,10 @@ function Journal({
               <Plus />
               记录活动
             </button>
+            <a href="#reasons" className="jt-btn jt-analysis">
+              <Sparkles />
+              原因分析
+            </a>
             <button className="jt-btn" onClick={watch}>
               <Watch />
               模拟手表
@@ -437,11 +466,14 @@ export function JourneyApp(props: Props) {
             知痛<span>·</span>拾趣
           </a>
           <div role="navigation" aria-label="活动导航" className="jt-nav">
-            {tabs.map(([path, text], i) => (
-              <a key={path} href={'#' + path} aria-current={tab === i ? 'page' : undefined}>
-                {text}
-              </a>
-            ))}
+            {[0, 4, 1, 2, 3].map((i) => {
+              const [path, text] = tabs[i]
+              return (
+                <a key={path} href={'#' + path} aria-current={tab === i ? 'page' : undefined}>
+                  {text}
+                </a>
+              )
+            })}
           </div>
           <div className="jt-tools">
             <a href="#today" aria-label="健康中心">
@@ -476,7 +508,9 @@ export function JourneyApp(props: Props) {
               <h1>{tabs[tab][1]}</h1>
               {demo && <span>演示档案</span>}
             </div>
-            {tab === 1 ? (
+            {tab === 4 ? (
+              <Reasons {...props} edit={edit} open={detail} />
+            ) : tab === 1 ? (
               <Interests {...props} edit={edit} creating={creating} create={create} />
             ) : tab === 2 ? (
               <Care

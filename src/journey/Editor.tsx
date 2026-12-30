@@ -1,17 +1,10 @@
 import { useState, useRef, type FormEvent } from 'react'
-import { Check, ChevronRight, ChevronLeft, Watch, CircleHelp, Sparkles } from 'lucide-react'
+import { ChevronRight, ChevronLeft, Watch, CircleHelp } from 'lucide-react'
 import { Dialog } from '../Dialog'
 import { now } from '../model'
-import {
-  outcomes,
-  reasons,
-  wishes,
-  type Episode,
-  type Journey,
-  type Outcome,
-  type Reason,
-} from './types'
-import { interpret, predict } from './logic'
+import { outcomes, wishes, type Episode, type Journey, type Outcome } from './types'
+import { freeze } from './attribution'
+import { AnswerPanel } from './AnswerPanel'
 
 export const clock = (d = new Date()) =>
   [d.getHours(), d.getMinutes()].map((n) => String(n).padStart(2, '0')).join(':')
@@ -51,23 +44,16 @@ export function Editor({ item, data, close, submit, today, personalize }: Editor
   const [step, go] = useState(1)
   const previous = data.episodes.find((v) => v.id === item.id)
   const top = useRef<HTMLFormElement>(null)
+  const priorDraft = useRef<Episode | undefined>(undefined)
   const patch = (changes: Partial<Episode>) => {
     set((s) => ({ ...s, ...changes }))
     warn('')
   }
   const { outcome: o, pain, feeling, reasons: chosen } = draft
-  const options = interpret(draft.note).filter(
-    (r) => !(r === '当时不适' && feeling === '无不适') && !chosen.includes(r),
-  )
-  const hint = predict(draft, data.episodes)
   function to(n: number) {
     go(n)
     warn('')
     top.current?.closest('dialog')?.scrollTo(0, 0)
-  }
-  function toggle(r: Reason) {
-    const selected = chosen.includes(r)
-    patch({ reasons: selected ? chosen.filter((t) => t !== r) : [...chosen, r] })
   }
   const updatePain = (changes: Partial<NonNullable<Episode['pain']>>) => {
     if (pain) patch({ pain: { ...pain, ...changes } })
@@ -87,22 +73,9 @@ export function Editor({ item, data, close, submit, today, personalize }: Editor
       return warn('活动尚未开始，请选择“待参加”或更正时间。')
     const base = { ...draft, activity }
     if (step === 1 && known(o)) {
-      const same =
-        previous &&
-        previous.activity === activity &&
-        previous.day === draft.day &&
-        previous.start === draft.start &&
-        previous.intent === draft.intent &&
-        previous.conflict === draft.conflict &&
-        previous.outcome === o
       const snapshot =
-        changed(o) && personalize
-          ? (same && previous?.snapshot) || {
-              hints: predict(base, data.episodes).hints,
-              at: now(),
-              version: 'rules-v1',
-            }
-          : undefined
+        personalize && changed(o) ? freeze(base, data.episodes, now(), priorDraft.current) : undefined
+      if (snapshot) priorDraft.current = { ...base, snapshot }
       patch({ ...base, snapshot })
       to(2)
       return
@@ -117,6 +90,15 @@ export function Editor({ item, data, close, submit, today, personalize }: Editor
       return warn('缩短后的时长应少于计划时长。')
     const saved: Episode = {
       ...base,
+      ...(!changed(o)
+        ? {
+            denied: undefined,
+            primary: undefined,
+            unsure: undefined,
+            answers: undefined,
+            snapshot: undefined,
+          }
+        : {}),
       updatedAt: now(),
       note: draft.note.trim(),
       actual: o === '没去' ? 0 : known(o) ? draft.actual : undefined,
@@ -299,6 +281,12 @@ export function Editor({ item, data, close, submit, today, personalize }: Editor
                     onClick={() =>
                       patch({
                         feeling: f,
+                        primary:
+                          f === '无不适' && draft.primary === '当时不适' ? undefined : draft.primary,
+                        answers:
+                          f === '无不适' && draft.answers?.onset === '之前或当时'
+                            ? { ...draft.answers, onset: undefined }
+                            : draft.answers,
                         pain:
                           f === '不适'
                             ? (pain ?? { site: '', at: draft.start, detail: '', source: '手动' })
@@ -365,7 +353,7 @@ export function Editor({ item, data, close, submit, today, personalize }: Editor
               </div>
             )}
             <label>
-              {changed(o) ? (personalize ? hint.question : '哪些因素影响了你？') : '这次的感受'}
+              {changed(o) ? '当时发生了什么？' : '这次的感受'}
               <textarea
                 name="note"
                 rows={2}
@@ -375,31 +363,7 @@ export function Editor({ item, data, close, submit, today, personalize }: Editor
                 onChange={(e) => patch({ note: e.target.value })}
               />
             </label>
-            {changed(o) && (
-              <div>
-                {personalize && options.length > 0 && (
-                  <div className="jt-help">
-                    <Sparkles size={16} />
-                    从描述中找到“{options.join('、')}”，请自行核对。
-                  </div>
-                )}
-                <strong>本人确认的原因</strong> <small>可多选，留空为未确认</small>
-                <div className="jt-picks">
-                  {reasons.map((r) => (
-                    <button
-                      type="button"
-                      key={r}
-                      disabled={r === '当时不适' && feeling === '无不适'}
-                      aria-pressed={chosen.includes(r)}
-                      onClick={() => toggle(r)}
-                    >
-                      {chosen.includes(r) && <Check size={14} />}
-                      {r}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
+            {changed(o) && <AnswerPanel row={draft} patch={patch} personalize={personalize} />}
             <div className="jt-grid">
               <label>
                 快乐程度
