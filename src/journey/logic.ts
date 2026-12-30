@@ -99,7 +99,7 @@ export function predict(item: Episode, episodes: Episode[]) {
     evidence.push('这次安排与其他日程重叠')
   }
   if (priorPain) {
-    hints.push('担心再痛')
+    // Prior pain is background information, not evidence of a decision driven by fear.
     evidence.push(priorPain.day + ' 的同类活动有不适记录，不能据此认定这次也疼或有顾虑')
   }
   if (item.intent === '不想参加') {
@@ -107,9 +107,9 @@ export function predict(item: Episode, episodes: Episode[]) {
     evidence.push('这次参与意愿较低，长期偏好仍待本人说明')
   }
   let question = '这次有哪些事影响了你的安排？'
+  if (!hints.length && priorPain) question = '这次决定时身体感觉如何？有没有顾虑或其他影响？'
   if (hints.length === 1) {
     if (item.conflict) question = '如果有合适的时间，你还想参加吗？有没有其他影响？'
-    else if (priorPain) question = '这次决定时身体感觉如何？有没有顾虑或其他影响？'
     else question = '如果时间、身体和场地都合适，你还想参加吗？'
   }
   if (Date.parse(item.createdAt) > starts(item)) evidence.push('计划为事后补录')

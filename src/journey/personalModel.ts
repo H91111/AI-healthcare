@@ -1,4 +1,5 @@
 import { reasons, type Episode, type Reason } from './types.ts'
+import { personalWorry, type WorryDecision } from './worry.ts'
 
 // v1 is frozen. Any change to the meaning or order of features needs another version.
 export const MODEL_VERSION = 'personal-v1'
@@ -6,7 +7,11 @@ export const MIN_LABELS = 12
 export const MIN_PER_CLASS = 4
 export const CANDIDATE_CUTOFF = 0.65
 type Estimate = { score: number; positive: number; negative: number }
-type PersonalResult = { features: number[]; labels: Partial<Record<Reason, Estimate>> }
+type PersonalResult = {
+  features: number[]
+  labels: Partial<Record<Reason, Estimate>>
+  worry?: WorryDecision
+}
 
 const startOf = (e: Episode) => Date.parse(e.day + 'T' + e.start)
 const changed = (e: Episode) => ['缩短', '换方式', '没去'].includes(e.outcome)
@@ -145,14 +150,13 @@ export function personalModel(item: Episode, episodes: Episode[], at: string): P
     if (examples.length < MIN_LABELS || Math.min(positive, negative) < MIN_PER_CLASS) continue
     labels[reason] = { score: fitLogistic(examples, positive)(features), positive, negative }
   }
-  return { features, labels }
+  return { features, labels, worry: personalWorry(ready, features) }
 }
 
 // Standalone deterministic stress fixture. Never appended to any profile.
 // Generate simulated self-reports first, then noisy correlated observations.
 // Include hidden labels to exercise the missing-answer mask.
-export function syntheticHistory(today: string): Episode[] {
-  let seed = 20261230
+export function syntheticHistory(today: string, seed = 20261230): Episode[] {
   const chance = (p: number) => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
     return seed / 4294967296 < p

@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
 process.chdir(fileURLToPath(new URL('../', import.meta.url)))
-const port = Number(process.env.ZHIWEI_PORT || 4180)
+const port = Number(process.env.ZHIWEI_PORT || 4181)
 const url = 'http://127.0.0.1:' + port
 const service = createServer()
 service.once('error', (err) => {
@@ -15,7 +15,7 @@ service.once('error', (err) => {
   process.exitCode = 1
 })
 service.listen(port, '127.0.0.1', () => {
-  console.log('知痛·拾趣 v0.7 已启动  ' + url)
+  console.log('知痛·拾趣 v0.8 已启动  ' + url)
   console.log('使用期间请保留此窗口。关闭窗口或按 Ctrl+C 停止服务。')
   if (
     process.platform === 'win32' &&

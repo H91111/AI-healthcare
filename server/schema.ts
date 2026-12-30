@@ -376,6 +376,18 @@ function readAttribution(row: Record<string, unknown>, entry: Episode) {
         )
         entry.answers.worry = worry
       }
+      if (answers.impact !== undefined) {
+        requireThat(answers.worry === undefined, '旧版顾虑与新版影响追问不能同时填写')
+        const impact = oneOf(
+          answers.impact,
+          ['影响了选择', '有顾虑但没影响', '当时没有顾虑', '记不清'] as const,
+          '再次疼痛顾虑对选择的影响',
+        )
+        if (impact === '有顾虑但没影响' || impact === '当时没有顾虑')
+          requireThat(!entry.reasons.includes('担心再痛'), '顾虑未影响选择时不能同时确认担心再痛')
+        // A clarification alone never fills in either of the training labels.
+        entry.answers.impact = impact
+      }
       if (answers.free !== undefined)
         entry.answers.free = oneOf(answers.free, ['能', '不能', '说不准'] as const, '时间条件')
       if (answers.desire !== undefined)
@@ -395,7 +407,8 @@ function readAttribution(row: Record<string, unknown>, entry: Episode) {
   entry.snapshot = { at, hints: reasonList(snap.hints), version }
   if (version === 'rules-v1') {
     requireThat(
-      snap.features === undefined &&
+      snap.policy === undefined &&
+        snap.features === undefined &&
         snap.learned === undefined &&
         snap.first === undefined &&
         snap.evidence === undefined,
@@ -408,6 +421,13 @@ function readAttribution(row: Record<string, unknown>, entry: Episode) {
   const features = list(snap.features, '分析特征', 32)
   requireThat(features.length, '分析特征不能为空')
   entry.snapshot.features = features.map((v) => range(v, '分析特征值', -10, 10))
+  if (snap.policy !== undefined) {
+    entry.snapshot.policy = oneOf(snap.policy, ['precision-v2'] as const, '候选策略')
+    requireThat(
+      entry.snapshot.features.length === 20 && entry.snapshot.features.every((v) => Math.abs(v) <= 1),
+      '新版候选策略需 20 项有效分析特征',
+    )
+  }
   if (snap.learned !== undefined) entry.snapshot.learned = reasonList(snap.learned)
   if (snap.first !== undefined) {
     requireThat(typeof snap.first === 'boolean', '初次分析标记无效')

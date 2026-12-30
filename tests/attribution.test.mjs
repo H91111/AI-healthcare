@@ -27,7 +27,7 @@ const base = {
 test('确认前版本不读取本次自评、原因、文本、主因和实际时长，保留历史依据', () => {
   const past = sample.slice(0, 5)
   const shot = freeze(base, past, at)
-  assert.deepEqual(shot.hints, ['担心再痛', '时间冲突'])
+  assert.deepEqual(shot.hints, ['时间冲突'])
   assert.equal(shot.features.length, 20)
   assert.ok(shot.first)
   assert.deepEqual(
@@ -73,7 +73,7 @@ test('身体感觉与决策顺序分开，反向线索阻止误归因，模棱�
 })
 test('动态追问不超过两个，不把文字线索自动当成本人确认', () => {
   const x = { ...base, note: '这次不疼，只怕再疼', conflict: false }
-  assert.ok(review(x).ask.includes('worry'))
+  assert.ok(review(x).ask.includes('impact'))
   assert.ok(review({ ...x, note: '早上考试，膝盖也疼，非常担心再痛' }).ask.length <= 2)
   assert.equal(comparison([x]).confirmed.length, 0)
   const result = comparison([...sample, { ...x, unsure: true }])

@@ -29,7 +29,8 @@ const tabs = ['我的试用', '模拟评测', '团队验证'] as const
 function Report({ rows, simulated = false }: { rows: TrialRow[]; simulated?: boolean }) {
   const report = useMemo(() => evaluateTrial(rows), [rows])
   const { participants: n, split, labels, macroF1, compared } = report
-  const [index, select] = useState(0)
+  const [index, select] = useState(labels.findIndex((l) => l.reason === '担心再痛'))
+  const worry = labels.find((l) => l.reason === '担心再痛')!
   const l = labels[index]
   return (
     <div className="st-report">
@@ -71,8 +72,8 @@ function Report({ rows, simulated = false }: { rows: TrialRow[]; simulated?: boo
         {(
           [
             ['原有提示', macroF1.rules],
-            ['固定阈值', macroF1.fixed],
-            ['逐项调阈值', macroF1.tuned],
+            ['v0.7', macroF1.tuned],
+            ['v0.8', report.optimizedMacro],
           ] as const
         ).map(([title, value]) => (
           <div key={title} className="st-bar">
@@ -88,6 +89,28 @@ function Report({ rows, simulated = false }: { rows: TrialRow[]; simulated?: boo
             ? '只平均有足够训练样本且测试正负例都存在的因素。F1 综合查准率与召回率，越高越好。'
             : '暂无可比较的因素。横线表示数据不足，不能视为 0 分。'}
         </p>
+        {worry.optimized && worry.tuned && (
+          <div className="st-worry">
+            <b>担心再痛 · 测试集</b>
+            <span>v0.7 → v0.8</span>
+            <div>
+              误报
+              <strong>
+                {worry.tuned.fp} → {worry.optimized.fp}
+              </strong>
+            </div>
+            <div>
+              漏报
+              <strong>
+                {worry.tuned.fn} → {worry.optimized.fn}
+              </strong>
+            </div>
+            <small>
+              {worry.testYes + worry.testNo} 条有明确回答，另有{' '}
+              {split.test - worry.testYes - worry.testNo} 条未明确回答。未提示但本人确认的记录计为漏报。
+            </small>
+          </div>
+        )}
       </section>
       <section className="jt-panel st-labels">
         <div className="jt-title">
@@ -106,20 +129,25 @@ function Report({ rows, simulated = false }: { rows: TrialRow[]; simulated?: boo
         </div>
         <div className="st-detail" aria-live="polite">
           <strong>
-            {l.reason}　{l.status}
+            {l.reason}　{l.policy}
           </strong>
           <p>
             有影响 / 没影响　训练 {l.trainYes}/{l.trainNo}　验证 {l.validationYes}/{l.validationNo}
-            　测试 {l.testYes}/{l.testNo}
+            {'　'}测试 {l.testYes}/{l.testNo}
           </p>
-          {l.threshold !== null && (
-            <p>使用阈值 {l.threshold.toFixed(2)}，未明确回答的记录不参与这个因素的训练与核对。</p>
-          )}
+          <p>
+            {l.threshold === null
+              ? l.status
+              : 'v0.7 阈值 ' +
+                l.threshold.toFixed(2) +
+                '。' +
+                (l.comparable ? '只核对已明确回答的因素。' : l.status)}
+          </p>
           {l.rules && (
             <table>
               <thead>
                 <tr>
-                  {['测试表现', '原有提示', '固定阈值', '逐项调整'].map((t) => (
+                  {['测试表现', '原有提示', 'v0.7', 'v0.8'].map((t) => (
                     <th key={t}>{t}</th>
                   ))}
                 </tr>
@@ -130,21 +158,70 @@ function Report({ rows, simulated = false }: { rows: TrialRow[]; simulated?: boo
                     ['查准率', 'precision'],
                     ['召回率', 'recall'],
                     ['F1', 'f1'],
+                    ['命中', 'tp'],
                     ['误报', 'fp'],
                     ['漏报', 'fn'],
                   ] as const
                 ).map(([title, key]) => (
                   <tr key={key}>
                     <th>{title}</th>
-                    {[l.rules, l.fixed, l.tuned].map((m, j) => (
+                    {[l.rules, l.tuned, l.optimized].map((m, j) => (
                       <td key={j}>
-                        {key === 'fp' || key === 'fn' ? (m?.[key] ?? '—') : metric(m?.[key])}
+                        {key === 'fp' || key === 'fn' || key === 'tp'
+                          ? (m?.[key] ?? '—')
+                          : metric(m?.[key])}
                       </td>
                     ))}
                   </tr>
                 ))}
               </tbody>
             </table>
+          )}
+          {l.bands.length > 0 && (
+            <details className="st-proof">
+              <summary>查看各组为什么提示或保留未知</summary>
+              <p>
+                按缩短、换方式和没去分组。每组显示确认顾虑有影响的次数 /
+                明确回答数。先在训练集找线索，再用验证集复核。单凭既往疼痛不会提示担心再痛。
+              </p>
+              <table>
+                <thead>
+                  <tr>
+                    <th>分组</th>
+                    <th>训练</th>
+                    <th>验证</th>
+                    <th>结果</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {l.bands.map((b) => (
+                    <tr key={b.outcome}>
+                      <th>{b.outcome}</th>
+                      <td>
+                        {b.yes}/{b.train}
+                      </td>
+                      <td>
+                        {b.hits}/{b.checked}
+                      </td>
+                      <td>{b.accepted ? '待核实' : '不提示'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p>
+                每组训练至少 4 条、至少 2 次有影响，平滑后的比例高于训练总体。验证组至少 2
+                条，确认比例至少三分之一，平滑后还需超过三分之一和训练总体。没有通过时仍可本人补充。
+              </p>
+            </details>
+          )}
+          {l.fixed && (
+            <details className="st-proof">
+              <summary>固定阈值 0.65 的对照结果</summary>
+              <p>
+                F1 {metric(l.fixed.f1)}　误报 {l.fixed.fp}　漏报 {l.fixed.fn}　可比原因宏 F1{' '}
+                {metric(macroF1.fixed)}
+              </p>
+            </details>
           )}
         </div>
       </section>
@@ -420,10 +497,10 @@ function Simulation() {
         <div>
           <h2>
             <FlaskConical />
-            用同一批模拟记录，检验三种方法
+            担心再痛，还是另有原因？
           </h2>
           <p>
-            先用历史样本训练，再逐项选择阈值，最后比较未参与训练和调参的记录。点选下方原因，查看哪些因素容易误报或漏报。
+            用同一批模拟记录对比两个版本。点选原因查看误报和漏报，展开分组结果，了解哪些线索值得再问。
           </p>
         </div>
         <strong className="st-flag">仅合成数据 · 无真实用户结论</strong>
@@ -450,9 +527,12 @@ export function Study(props: StudyProps) {
           如何理解这次验证
         </summary>
         <p>
-          原有提示使用回答前的候选，模拟时重放规则。其他两列在相同训练集上拟合六个逻辑回归模型，分别使用固定
-          0.65 和按验证集 F1 选择的阈值。每项训练至少 12 次明确回答，有影响和没影响各至少 4
-          次。验证集两类各满 2 次才调整阈值。
+          原有提示取自回答前的快照，模拟时重放规则。v0.7 按验证集 F1 调整逻辑回归阈值。v0.8
+          对担心再痛按活动变化分组复核，对时间和兴趣在验证集比较直接线索和逻辑回归。每项训练至少 12
+          次明确回答，两类各至少 4 次。验证集两类各满 2 次才调参，担心再痛验证不足时不提示。
+        </p>
+        <p>
+          这里评估离线候选策略。日常手记只在本机用个人历史验证担心再痛，其余原因保留既有个人模型和规则。两种评估不等同。
         </p>
         <p>
           预测为有影响的回答中，本人确认的比例是查准率。本人确认有影响的回答中，被提示覆盖的比例是召回率。只对已回答的因素计分。没有相应分母时显示横线。用同一批测试结果反复改模型会高估效果，下一轮应留出新记录。

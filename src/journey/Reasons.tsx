@@ -32,6 +32,7 @@ import {
   CANDIDATE_CUTOFF,
 } from './personalModel'
 import { readNote } from './language'
+import { worryExplanation } from './worry'
 import { matches } from './logic'
 
 const colors: Record<Reason, string> = {
@@ -60,7 +61,8 @@ export function SnapshotCard({ row: e }: { row: Episode }) {
         <p key={i}>{s}</p>
       ))}
       <small>
-        {stamp(snap.at)} · {snap.version} · {snap.first === false ? '编辑后复盘' : '历史快照'}
+        {stamp(snap.at)} · {snap.policy === 'precision-v2' ? 'v0.8 分组验证' : '旧版线索'} ·{' '}
+        {snap.first === false ? '编辑后复盘' : '历史快照'}
         。候选不计入就诊摘要。
       </small>
     </details>
@@ -117,7 +119,8 @@ function ReadBack({
         (({
           onset: '不适出现时间',
           free: '能否腾出时间',
-          worry: '有无顾虑',
+          worry: '有无顾虑（旧版）',
+          impact: '顾虑对选择的影响',
           desire: '条件合适还想参加吗',
         })[k] ?? '') +
         ' · ' +
@@ -216,6 +219,8 @@ function ReadBack({
 const scenarios = [
   ['混合因素', '赶实验，也确实膝盖不舒服，两个都影响了。'],
   ['担心再痛', '现在不疼，就是怕再疼，我还是想打球。'],
+  ['有顾虑没影响', '我担心再疼，但这没影响我的决定。没去是因为考试。'],
+  ['别人担心', '教练担心我再疼，我自己只是没时间。'],
   ['事后才疼', '决定不去之后才疼，之前要赶实验。'],
   ['兴趣变化', '我不再喜欢篮球了，最近更喜欢摄影。'],
   ['暂时未知', '我也说不清是为什么。'],
@@ -324,8 +329,8 @@ function Sandbox({ today }: { today: string }) {
             <details className="ra-details">
               <summary>查看模型计算</summary>
               <small>
-                合成数据的排序分，不代表真实概率。分数达到 {CANDIDATE_CUTOFF}{' '}
-                会追加候选，原有规则线索仍保留。
+                除担心再痛外，个人排序分达到 {CANDIDATE_CUTOFF}{' '}
+                会追加候选，保留原有规则。分数不代表真实概率。
               </small>
               {reasons.map((r) => {
                 const v = session.model?.labels[r]
@@ -336,11 +341,18 @@ function Sandbox({ today }: { today: string }) {
                       <small>
                         {v.positive} 正 / {v.negative} 负
                       </small>
-                      <b>{v.score.toFixed(3)}</b>
+                      <b>
+                        {r === '担心再痛'
+                          ? session.model?.worry?.suggest
+                            ? '待核实'
+                            : '未提示'
+                          : v.score.toFixed(3)}
+                      </b>
                     </div>
                   )
                 )
               })}
+              {session.model.worry && <p>{worryExplanation(session.model.worry)}</p>}
             </details>
           )}
         </div>
@@ -640,7 +652,7 @@ export function Reasons({ data, today, demo, personalize, edit, open, settings }
                   <summary>个人模型和本次回顾的核对结果</summary>
                   <p>
                     每个原因独立学习。至少 {MIN_LABELS} 次有效回答，有影响、没影响各至少 {MIN_PER_CLASS}{' '}
-                    次才启用该项模型。其余沿用规则，留空和“说不清”都不作为否定。
+                    次才训练。担心再痛还要用较新的个人记录验证，过去有过不适不会直接触发。留空和“说不清”都不作为否定。
                   </p>
                   <p>
                     筛选范围内有 {agreement.n} 条新版首次快照。候选中得到明确答复的有 {answered}{' '}

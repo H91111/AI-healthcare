@@ -106,6 +106,36 @@ const enrolled = {
   snapshot: { ...analyzed.snapshot, features: [1, 0, 0, 1, 1, 0, 50 / 120, ...Array(13).fill(0)] },
   trial: { studyId: study.id, yes: analyzed.reasons, no: analyzed.denied, at: stamp },
 }
+test('v0.8 顾虑影响追问独立于正式标签，备份恢复同时保留原版和新版策略', () => {
+  const latest = {
+    ...enrolled,
+    answers: { impact: '有顾虑但没影响' },
+    snapshot: { ...enrolled.snapshot, policy: 'precision-v2' },
+  }
+  const earlier = { ...enrolled, id: crypto.randomUUID() }
+  const full = profile({ ...journal, study, episodes: [latest, earlier] })
+  const restore = (version) => parseBackup(JSON.stringify({ ...full, mode: 'personal', version }))
+  assert.throws(() => restore(7), /旧版备份/)
+  assert.deepEqual(restore(8).journey.episodes, [latest, earlier])
+  assert.equal(restore(8).journey.study.paused, true)
+
+  const read = (changes) =>
+    profile({ ...journal, episodes: [{ ...episode, reasons: [], ...changes }] }).journey.episodes[0]
+  for (const impact of ['影响了选择', '有顾虑但没影响', '当时没有顾虑', '记不清']) {
+    const row = read({ answers: { impact } })
+    assert.deepEqual(row.answers, { impact })
+    assert.deepEqual(row.reasons, [])
+    assert.equal(row.denied, undefined)
+    assert.throws(() => read({ answers: { impact, worry: '有' } }), /不能同时填写/)
+  }
+  for (const impact of ['有顾虑但没影响', '当时没有顾虑'])
+    assert.throws(() => read({ answers: { impact }, reasons: ['担心再痛'] }), /不能同时确认/)
+  assert.throws(() => read({ answers: { impact: '有' } }), /顾虑/)
+  assert.throws(() => read({ snapshot: { ...episode.snapshot, policy: 'precision-v2' } }))
+  assert.throws(() => read({ snapshot: { ...enrolled.snapshot, policy: 'unknown' } }))
+  assert.throws(() => read({ snapshot: { ...analyzed.snapshot, policy: 'precision-v2' } }))
+})
+
 test('试用反馈随个人档案保存，恢复备份默认暂停，退出仅清除试用及答卷', () => {
   const full = profile({ ...journal, study, episodes: [enrolled] })
   const from = (version) => parseBackup(JSON.stringify({ ...full, mode: 'personal', version }))
@@ -324,7 +354,7 @@ test('旧库升级保留日记录与版本，同日活动按账户独立、顺�
   // Reproduce the exact v1 layout on this test's private, disposable fixture.
   db.exec('DROP TABLE journey_episodes; PRAGMA user_version = 1;')
   store = openStore(path)
-  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 3)
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 4)
   assert.deepEqual(store.read('a').profile, old)
   const first = { ...episode, id: crypto.randomUUID(), start: '10:00', note: '同日第二条' }
   const full = { ...old, journey: { ...journal, episodes: [episode, first] } }
@@ -337,12 +367,14 @@ test('旧库升级保留日记录与版本，同日活动按账户独立、顺�
   const reversed = { ...full, journey: { ...journal, episodes: [first, episode] } }
   assert.equal(save('a', 2, reversed), true)
   assert.equal(save('a', 2, old), false)
-  store.close()
-  db.exec('PRAGMA user_version = 2;')
-  store = openStore(path)
-  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 3)
-  assert.deepEqual(store.read('a').profile, reversed)
-  assert.deepEqual(store.read('b').profile, profile(journal))
+  for (const version of [2, 3]) {
+    store.close()
+    db.exec('PRAGMA user_version = ' + version)
+    store = openStore(path)
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 4)
+    assert.deepEqual(store.read('a').profile, reversed)
+    assert.deepEqual(store.read('b').profile, profile(journal))
+  }
   db.exec(
     "CREATE TRIGGER block_delete BEFORE DELETE ON journey_episodes BEGIN SELECT RAISE(ABORT, 'blocked'); END;",
   )

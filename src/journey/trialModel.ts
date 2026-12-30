@@ -1,5 +1,6 @@
 import { reasons, type Reason } from './types.ts'
 import { predict } from './logic.ts'
+import { fitWorry } from './worry.ts'
 import {
   CANDIDATE_CUTOFF,
   MIN_LABELS,
@@ -52,7 +53,8 @@ function partition(rows: TrialRow[]) {
     groups.get(row.participant)!.push(row)
   }
   const ids = [...groups.keys()].sort()
-  if (ids.length > 1 && groups.has('synthetic-v07')) throw new Error('请分开评估模拟和试用记录。')
+  if (ids.some((id) => id.startsWith('synthetic-')) && ids.some((id) => !id.startsWith('synthetic-')))
+    throw new Error('请分开评估模拟和试用记录。')
   for (const group of groups.values()) {
     group.sort((a, b) => a.order - b.order)
     if (group.some((r, i) => i > 0 && group[i - 1].order === r.order))
@@ -154,6 +156,10 @@ export function evaluateTrial(rows: TrialRow[]) {
     let threshold: number | null = null
     let fixed: Metrics | null = null
     let tuned: Metrics | null = null
+    let optimized: Metrics | null = null
+    let policy = '样本不足'
+    let bands: ReturnType<typeof fitWorry>['bands'] = []
+    let worryReady = false
     const rules = holdout.items.length
       ? measure(
           holdout.items.map(({ y, hint }) => ({ y, score: hint })),
@@ -164,7 +170,39 @@ export function evaluateTrial(rows: TrialRow[]) {
       const score = fitLogistic(tr.items, tr.yes)
       const infer = ({ x, y }: { x: number[]; y: number }) => ({ y, score: score(x) })
       threshold = canTune ? chooseCutoff(dev.items.map(infer)) : CANDIDATE_CUTOFF
+      // Choose v0.8 from development evidence only. Never read holdout labels
+      // or the original hints in fitting, calibration or policy selection.
+      let decide = (x: number[]) => score(x) >= threshold!
+      policy = canTune ? '沿用 v0.7 的验证阈值' : '沿用固定阈值'
+      if (reason === '担心再痛') {
+        const model = fitWorry(tr.items, dev.items)
+        worryReady = model.ready
+        bands = model.bands
+        decide = (x) => model.decide(x).suggest
+        policy = !model.ready
+          ? '独立验证不足，暂不提示'
+          : bands.some((b) => b.accepted)
+            ? '按活动变化分组验证'
+            : '没有分组通过验证，暂不提示'
+      } else if (canTune && (reason === '时间冲突' || reason === '兴趣变化')) {
+        // Compare the direct schedule / intent signal with LR on validation,
+        // using only the original frozen inputs, never a volunteer's answer.
+        const index = reason === '时间冲突' ? 3 : 5
+        const direct = measure(
+          dev.items.map(({ x, y }) => ({ y, score: x[index] })),
+          0.5,
+        )
+        const tunedDev = measure(dev.items.map(infer), threshold)
+        if (direct.tp >= 2 && direct.f1! >= tunedDev.f1! && direct.fp <= tunedDev.fp) {
+          decide = (x) => x[index] === 1
+          policy = reason === '时间冲突' ? '验证后采用日程重叠线索' : '验证后采用事前意愿线索'
+        }
+      }
       if (holdout.items.length) {
+        optimized = measure(
+          holdout.items.map(({ x, y }) => ({ y, score: +decide(x) })),
+          0.5,
+        )
         const scored = holdout.items.map(infer)
         fixed = measure(scored, CANDIDATE_CUTOFF)
         tuned = measure(scored, threshold)
@@ -192,12 +230,16 @@ export function evaluateTrial(rows: TrialRow[]) {
       rules,
       fixed,
       tuned,
+      optimized,
+      policy,
+      bands,
+      worryReady,
       canTune,
       comparable: eligible && hasBoth,
     }
   })
   const common = labels.filter((l) => l.comparable)
-  const macro = (key: 'rules' | 'fixed' | 'tuned') =>
+  const macro = (key: 'rules' | 'fixed' | 'tuned' | 'optimized') =>
     ratio(
       common.reduce((sum, l) => sum + l[key]!.f1!, 0),
       common.length,
@@ -209,6 +251,7 @@ export function evaluateTrial(rows: TrialRow[]) {
     users,
     labels,
     compared: common.length,
+    optimizedMacro: macro('optimized'),
     macroF1: { rules: macro('rules'), fixed: macro('fixed'), tuned: macro('tuned') },
   }
 }
@@ -217,8 +260,8 @@ export type TrialReport = ReturnType<typeof evaluateTrial>
 
 // Exercise the same chronological evaluation without touching a user's data.
 // The v0.6 fixture stores vectors but no suggested labels, so replay its rules.
-export function syntheticTrial(): TrialRow[] {
-  const history = syntheticHistory('2026-12-30')
+export function syntheticTrial(seed = 20261230): TrialRow[] {
+  const history = syntheticHistory('2026-12-30', seed)
   return history.map((item, order) => ({
     participant: 'synthetic-v07',
     order,

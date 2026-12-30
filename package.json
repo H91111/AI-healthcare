@@ -1,7 +1,7 @@
 {
   "name": "zhiwei-health",
   "private": true,
-  "version": "0.7.0",
+  "version": "0.8.0",
   "engines": {
     "node": ">=24"
   },
@@ -13,9 +13,10 @@
     "release:win": "npm run build && node scripts/release.mjs",
     "preview": "vite preview --host 127.0.0.1",
     "test": "node --test tests/*.test.mjs",
-    "test:ui": "node scripts/check-v04.mjs && node scripts/check-v05.mjs && node scripts/check-v06.mjs && node scripts/check-v07.mjs",
+    "test:ui": "node scripts/check-v04.mjs && node scripts/check-v05.mjs && node scripts/check-v06.mjs && node scripts/check-v07.mjs && node scripts/check-v08.mjs",
     "eval:reasons": "node scripts/eval-v06.mjs",
-    "eval:trial": "node scripts/eval-v07.mjs"
+    "eval:trial": "node scripts/eval-v07.mjs",
+    "eval:stress": "node scripts/stress-v08.mjs"
   },
   "dependencies": {
     "lucide-react": "^1.0.0",

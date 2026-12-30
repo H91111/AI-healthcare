@@ -44,11 +44,13 @@ export type Episode = {
     free?: '能' | '不能' | '说不准'
     desire?: '仍然想' | '想换一项' | '说不准'
     worry?: '有' | '没有' | '说不准'
+    impact?: '影响了选择' | '有顾虑但没影响' | '当时没有顾虑' | '记不清'
   }
   snapshot?: {
     at: string
     hints: Reason[]
     version: string
+    policy?: 'precision-v2'
     features?: number[]
     learned?: Reason[]
     first?: boolean

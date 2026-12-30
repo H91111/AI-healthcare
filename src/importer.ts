@@ -194,11 +194,16 @@ export function parseBackup(text: string): Profile {
     throw new Error('文件不是有效的个人档案备份。')
   const { mode, version, exportedAt, ...profile } = data as Record<string, unknown>
   if (mode !== 'personal') throw new Error('仅支持个人模式的备份，不能恢复演示档案。')
-  if (version !== undefined && (typeof version !== 'number' || ![2, 3, 4, 5, 6, 7].includes(version)))
-    throw new Error('暂不支持此备份版本，请使用 v0.1 至 v0.7 的个人备份。')
+  if (version !== undefined && (typeof version !== 'number' || ![2, 3, 4, 5, 6, 7, 8].includes(version)))
+    throw new Error('暂不支持此备份版本，请使用 v0.1 至 v0.8 的个人备份。')
   const restored = validateProfile(profile)
+  if (
+    version !== 8 &&
+    restored.journey?.episodes.some((row) => row.answers?.impact || row.snapshot?.policy)
+  )
+    throw new Error('旧版备份不能包含新版顾虑影响追问或候选策略。')
   if (restored.journey?.study) {
-    if (version !== 7) throw new Error('旧版备份不能包含试用设置或试用答卷。')
+    if (version !== 7 && version !== 8) throw new Error('旧版备份不能包含试用设置或试用答卷。')
     // A backup can predate withdrawal. Restoration must not silently opt the user back in.
     restored.journey.study.paused = true
   }

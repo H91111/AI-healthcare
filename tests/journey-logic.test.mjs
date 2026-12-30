@@ -31,7 +31,7 @@ test('知痛 · 拾趣：七场球按活动机会去重，时间与身体原因�
     results: { 待参加: 0, 照常: 1, 缩短: 1, 换方式: 1, 没去: 2, 未举行: 1, 未反馈: 1 },
   })
   const a6 = episodes[5]
-  assert.deepEqual(a6.snapshot.hints, ['时间冲突', '担心再痛'])
+  assert.deepEqual(a6.snapshot.hints, ['时间冲突'])
   assert.ok(a6.snapshot.at < a6.updatedAt)
   assert.deepEqual(a6.reasons, ['当时不适', '时间冲突'])
   assert.deepEqual(predict(a6, episodes).hints, a6.snapshot.hints)

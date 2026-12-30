@@ -112,7 +112,7 @@ export default function ImportData({ profile, close, save }: Props) {
         {!file && (
           <>
             <p className="hint">
-              用 CSV 补充身体记录，或用 v0.1 至 v0.7 的个人 JSON 备份恢复完整档案。确认前不会写入数据。
+              用 CSV 补充身体记录，或用 v0.1 至 v0.8 的个人 JSON 备份恢复完整档案。确认前不会写入数据。
             </p>
             <button className="importSelect" onClick={() => input.current?.click()} disabled={reading}>
               <FileUp size={28} />

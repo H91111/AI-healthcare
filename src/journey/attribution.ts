@@ -2,6 +2,7 @@ import { reasons, type Episode, type Reason } from './types.ts'
 import { readNote } from './language.ts'
 import { personalModel, CANDIDATE_CUTOFF } from './personalModel.ts'
 import { predict, summarize } from './logic.ts'
+import { worryExplanation } from './worry.ts'
 
 type Snapshot = NonNullable<Episode['snapshot']>
 export const isChange = (e: Episode) =>
@@ -32,7 +33,9 @@ export function freeze(
     !pending?.snapshot && (!previous || (!isChange(previous) && previous.outcome !== '照常'))
   const input = { ...e, snapshot: undefined }
   const model = personalModel(input, history, at)
-  const learned = reasons.filter((reason) => !!model.labels[reason])
+  const learned = reasons.filter((reason) =>
+    reason === '担心再痛' ? model.worry?.ready : !!model.labels[reason],
+  )
   const before = Math.min(moment(e), Date.parse(at))
   const cutoff = before - 28 * 86400000
   const past = history.filter(
@@ -48,8 +51,10 @@ export function freeze(
   const context = predict(input, past)
   const evidence: string[] = []
   if (e.conflict) evidence.push('计划与其他日程重叠，仍需确认是否真的挤占时间。')
-  if (context.hints.includes('担心再痛'))
-    evidence.push('之前 28 天有过同类活动不适记录，无法据此认定这次也痛。')
+  if (model.features[12] === 1)
+    evidence.push('过去 28 天同类活动有过不适，单凭这一点无法推断这次有顾虑。')
+  if (model.worry && (model.worry.ready || model.features[12] === 1 || model.features[13] === 1))
+    evidence.push(worryExplanation(model.worry))
   if (e.intent === '不想参加') evidence.push('原本不想参加这一次，仍需区分临时意愿和长期兴趣。')
   const same = past.filter((t) => t.activity === e.activity)
   const other = past.filter((t) => t.activity !== e.activity)
@@ -70,11 +75,14 @@ export function freeze(
   if (Date.parse(e.createdAt) > moment(e)) evidence.push('这次计划为事后补录，原意愿和日程来自回忆。')
   if (!first) evidence.push('本次为编辑后复盘，不计入首次预测。')
   // No probabilities shown as clinical certainty. Rules remain available for rare labels.
-  const hints = reasons.filter(
-    (r) => context.hints.includes(r) || (model.labels[r]?.score ?? 0) >= CANDIDATE_CUTOFF,
+  const hints = reasons.filter((r) =>
+    r === '担心再痛'
+      ? model.worry?.suggest
+      : context.hints.includes(r) || (model.labels[r]?.score ?? 0) >= CANDIDATE_CUTOFF,
   )
-  if (learned.length) {
-    const reason = learned.sort((a, b) => model.labels[b]!.score - model.labels[a]!.score)[0]
+  const ranked = learned.filter((r) => r !== '担心再痛')
+  if (ranked.length) {
+    const reason = ranked.sort((a, b) => model.labels[b]!.score - model.labels[a]!.score)[0]
     const { positive, negative } = model.labels[reason]!
     evidence.push(
       '“' + reason + '”模型参考了 ' + positive + ' 次明确有影响、' + negative + ' 次明确无影响的反馈。',
@@ -83,6 +91,7 @@ export function freeze(
   return {
     at,
     version: 'personal-v1',
+    policy: 'precision-v2',
     features: model.features,
     learned,
     first,
@@ -102,15 +111,26 @@ export const questions = {
     options: ['仍然想', '想换一项', '说不准'],
   },
   worry: { text: '做决定时，有没有担心再次不舒服？', options: ['有', '没有', '说不准'] },
+  impact: {
+    text: '决定改变计划时，担心再次不适对你的选择有什么影响？',
+    options: ['影响了选择', '有顾虑但没影响', '当时没有顾虑', '记不清'],
+  },
 } as const
 export type Question = keyof typeof questions
 export function blocked(e: Episode, r: Reason) {
   if (r === '当时不适' && (e.feeling === '无不适' || e.answers?.onset === '之后才有')) return true
-  return r === '担心再痛' && e.answers?.worry === '没有'
+  return (
+    r === '担心再痛' &&
+    (e.answers?.worry === '没有' ||
+      e.answers?.impact === '当时没有顾虑' ||
+      e.answers?.impact === '有顾虑但没影响')
+  )
 }
 export function answerChange(e: Episode, key: Question, answer: string): Partial<Episode> {
   const answers = { ...e.answers, [key]: answer }
   if (e.answers?.[key] === answer) delete answers[key]
+  if (key === 'impact') delete answers.worry
+  if (key === 'worry') delete answers.impact
   const selected = e.reasons.filter((r) => !blocked({ ...e, answers }, r))
   return { answers, reasons: selected, primary: selected.includes(e.primary!) ? e.primary : undefined }
 }
@@ -129,9 +149,17 @@ export function review(e: Episode) {
   for (const reason of reasons) {
     const support: string[] = [],
       against: string[] = []
-    if (text.support[reason]) support.push('原话「' + text.support[reason] + '」')
+    const noImpact = reason === '担心再痛' && (blocked(e, reason) || e.denied?.includes(reason))
+    if (!noImpact && text.support[reason]) support.push('原话「' + text.support[reason] + '」')
     if (text.against[reason]) against.push('原话「' + text.against[reason] + '」')
-    if (known.includes(reason))
+    if (
+      known.includes(reason) &&
+      (reason !== '担心再痛' ||
+        (e.snapshot?.policy === 'precision-v2' &&
+          !blocked(e, reason) &&
+          !text.against[reason] &&
+          !e.denied?.includes(reason)))
+    )
       support.push(
         e.snapshot?.learned?.includes(reason)
           ? '计划或个人历史提示，尚需本人核实'
@@ -144,7 +172,12 @@ export function review(e: Episode) {
       else if (e.feeling === '不适') support.push('有不适记录，出现顺序还需核对')
     }
     if (reason === '担心再痛') {
-      if (answers.worry === '有') support.push('本人提到当时有顾虑')
+      // A legacy answer records worry, not its influence on this choice.
+      if (answers.worry === '有' && !e.reasons.includes(reason)) text.ambiguous.push(reason)
+      if (answers.impact === '影响了选择') support.push('本人回忆顾虑影响了选择，是否计入仍由本人确认')
+      if (answers.impact === '有顾虑但没影响') against.push('当时有顾虑，但没有影响决定')
+      if (answers.impact === '当时没有顾虑') against.push('本人回忆做决定时没有顾虑')
+      if (answers.impact === '记不清') text.ambiguous.push(reason)
       if (answers.worry === '没有') against.push('本人表示当时没有顾虑')
     }
     if (reason === '时间冲突') {
@@ -157,7 +190,8 @@ export function review(e: Episode) {
       if (answers.desire === '想换一项') support.push('本人表示想换项目')
       if (e.intent === '想参加' && e.again === '还想参加') against.push('前后都表达了参与意愿')
     }
-    const ambiguous = text.ambiguous.includes(reason) || !!(support.length && against.length)
+    const ambiguous =
+      !noImpact && (text.ambiguous.includes(reason) || !!(support.length && against.length))
     const state = e.reasons.includes(reason)
       ? '已确认'
       : e.denied?.includes(reason)
@@ -173,7 +207,7 @@ export function review(e: Episode) {
   // Keep previously answered questions editable. Only unresolved distinctions that
   // could change the next step are considered, with temporal order taking priority.
   const ask: Question[] = Object.keys(answers).filter(
-    (k) => answers[k as Question] !== undefined,
+    (k) => k !== 'worry' && answers[k as Question] !== undefined,
   ) as Question[]
   const seen = (r: Reason) =>
     factors.some((f) => f.reason === r && f.state !== '已排除' && f.state !== '暂不支持')
@@ -181,7 +215,7 @@ export function review(e: Episode) {
     if (!ask.includes(q) && ask.length < 2) ask.push(q)
   }
   if (seen('当时不适') && e.feeling !== '无不适') add('onset')
-  if (seen('担心再痛') || (e.feeling === '无不适' && seen('当时不适'))) add('worry')
+  if (seen('担心再痛') || answers.worry !== undefined) add('impact')
   if (seen('时间冲突')) add('free')
   if (seen('兴趣变化') || e.outcome === '换方式' || (!ask.length && e.outcome === '没去')) add('desire')
   return { factors, ask: e.unsure ? [] : ask.slice(0, 2) }

@@ -241,9 +241,9 @@ export function AccountDialog({
 }
 export function backup(profile: Profile) {
   const link = document.createElement('a')
-  const file = JSON.stringify({ ...profile, mode: 'personal', version: 7, exportedAt: now() })
+  const file = JSON.stringify({ ...profile, mode: 'personal', version: 8, exportedAt: now() })
   link.href = URL.createObjectURL(new Blob([file], { type: 'application/json' }))
-  link.download = '知痛拾趣-v0.7-个人备份-' + dateKey() + '.json'
+  link.download = '知痛拾趣-v0.8-个人备份-' + dateKey() + '.json'
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 1500)
 }

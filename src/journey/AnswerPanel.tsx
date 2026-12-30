@@ -75,7 +75,26 @@ export function AnswerPanel({
           ))}
         </div>
         {blocked(row, '当时不适') && <small>当时无不适或之后才出现，暂不列为当时不适。</small>}
-        {blocked(row, '担心再痛') && <small>你已表示当时没有顾虑。</small>}
+        {blocked(row, '担心再痛') && (
+          <small>
+            {row.answers?.impact === '有顾虑但没影响'
+              ? '顾虑没有影响决定，不计入这项原因。'
+              : '你已表示当时没有顾虑。'}
+            {personalize && !row.unsure ? (
+              '如需更正，可调整上方回答。'
+            ) : (
+              <button
+                type="button"
+                className="ra-toggle"
+                onClick={() =>
+                  patch({ answers: { ...row.answers, impact: undefined, worry: undefined } })
+                }
+              >
+                清除顾虑回答
+              </button>
+            )}
+          </small>
+        )}
         <label className="jt-check ra-unsure">
           <input
             type="checkbox"

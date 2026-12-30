@@ -47,7 +47,7 @@ function newSample(today: string) {
       }
       if (e.id === 'A4') e.answers = { onset: '之前或当时' }
       if (e.id === 'A5') {
-        e.answers = { worry: '有', desire: '仍然想' }
+        e.answers = { impact: '影响了选择', desire: '仍然想' }
         e.denied = ['当时不适']
       }
       if (e.id === 'A6') e.answers = { onset: '之前或当时' }
