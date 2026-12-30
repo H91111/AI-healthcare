@@ -1,0 +1,120 @@
+import { Matrix, solve } from 'ml-matrix'
+import { activities, recommend, type Activity, type CheckIn, type Day, type Feedback } from './engine.ts'
+
+export type Mode = 'demo' | 'personal'
+export type Entry = Day & { source: '演示' | '手动'; recorded: string }
+export type MoodEntry = CheckIn & { day: string; time: string; note: string; demo?: boolean }
+export type Response = Feedback & { time: string; context?: CheckIn }
+export type Profile = {
+  name: string
+  days: Entry[]
+  moods: MoodEntry[]
+  feedback: Response[]
+  events: { time: string; title: string }[]
+  auto: boolean
+  personalize: boolean
+}
+export const dateKey = (offset = 0, base = new Date()) => {
+  const d = new Date(base)
+  d.setDate(d.getDate() + offset)
+  return [
+    d.getFullYear(),
+    String(d.getMonth() + 1).padStart(2, '0'),
+    String(d.getDate()).padStart(2, '0'),
+  ].join('-')
+}
+export const stamp = (time: string) =>
+  new Date(time).toLocaleString('zh-CN', {
+    month: 'numeric',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  })
+export const now = () => new Date().toISOString()
+export const storeKey = (mode: Mode) => 'zhiwei.v1.' + mode
+export function blank(mode: Mode): Profile {
+  const demo = mode === 'demo'
+  const rhr = [69, 71, 70, 73, 70, 72, 70, 70, 64, 67, 66, 70, 68, 71, 68]
+  const minutes = [420, 446, 430, 448, 428, 431, 414, 428, 344, 389, 436, 361, 428, 398, 452]
+  const steps = [
+    5500, 5121, 5392, 4598, 5012, 6308, 5004, 5240, 2810, 3991, 3826, 4887, 4648, 5773, 6284,
+  ]
+  const days: Entry[] = demo
+    ? rhr.map((v, i) => ({
+        date: dateKey(i - 14),
+        rhr: v,
+        sleep: minutes[i] / 60,
+        steps: steps[i],
+        source: '演示',
+        recorded: now(),
+      }))
+    : []
+  return {
+    name: demo ? '小满' : '朋友',
+    days,
+    moods: demo ? [{ mood: 4, energy: 3, day: dateKey(), time: now(), note: '', demo: true }] : [],
+    feedback: [],
+    events: [],
+    auto: true,
+    personalize: true,
+  }
+}
+export function load(mode: Mode): Profile {
+  try {
+    const raw = localStorage.getItem(storeKey(mode))
+    if (raw) return JSON.parse(raw)
+  } catch {
+    /* Local access can be disabled by the browser. */
+  }
+  return blank(mode)
+}
+export const scale = {
+  mood: ['很低落', '有点闷', '一般', '不错', '很开心'],
+  energy: ['很累', '偏低', '一般', '充足', '很充沛'],
+}
+export function sleepText(hours: number) {
+  const min = Math.round(hours * 60)
+  return Math.floor(min / 60) + ' 小时 ' + (min % 60) + ' 分'
+}
+export function format(v: number | null | undefined, k: 'rhr' | 'sleep' | 'steps') {
+  if (v == null) return '未记录'
+  return k === 'sleep' ? sleepText(v) : v.toLocaleString('zh-CN') + (k === 'rhr' ? ' 次/分' : ' 步')
+}
+
+// A small contextual ridge model. Only ratings paired with an actual check-in
+// train the model. Re-fit locally so deleting a rating removes its contribution.
+function features(a: Activity, c: CheckIn) {
+  const same = activities.map((item) => Number(a.id === item.id))
+  return [
+    ...same,
+    ...same.map((v) => (v * (c.energy - 3)) / 2),
+    ...same.map((v) => (v * (c.mood - 3)) / 2),
+  ]
+}
+export function ranked(c: CheckIn | undefined, history: Response[], minutes = Infinity) {
+  const options = recommend(c, history, minutes)
+  const rows = history
+    .filter((h) => h.context && activities.some((a) => a.id === h.activityId))
+    .slice(-60)
+  if (!c || rows.length < 3) return { options, learned: false }
+  const x = new Matrix(
+    rows.map((h) =>
+      features(
+        activities.find((a) => a.id === h.activityId)!,
+        h.context!,
+      ),
+    ),
+  )
+  const y = Matrix.columnVector(rows.map((h) => h.rating))
+  const xt = x.transpose()
+  const coef = solve(xt.mmul(x).add(Matrix.eye(x.columns).mul(2)), xt.mmul(y))
+  for (const a of options) {
+    const predicted = Matrix.rowVector(features(a, c)).mmul(coef).get(0, 0)
+    a.score += predicted * 3
+    if (predicted > 0.22) a.reason = '根据你在相似状态下的反馈推荐'
+  }
+  options.sort((a, b) => b.score - a.score)
+  return { options, learned: true }
+}
+export type Suggestion = ReturnType<typeof ranked>['options'][number]
