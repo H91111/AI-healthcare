@@ -13,7 +13,7 @@ if (
   throw new Error('请在 Windows x64 上使用 Node.js 24 构建便携版。')
 
 const output = resolve('outputs')
-const base = '知微守护-v0.2'
+const base = '知微守护-v0.3'
 const portable = join(output, base + '-Windows')
 const start = '启动知微守护.cmd'
 const common = [

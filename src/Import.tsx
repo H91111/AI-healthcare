@@ -4,6 +4,7 @@ import { Dialog } from './Dialog'
 import { dateKey, type Profile } from './model'
 import {
   dailyCSV,
+  headers,
   maxBytes,
   parseBackup,
   parseCSV,
@@ -95,7 +96,8 @@ export default function ImportData({ profile, close, save }: Props) {
         {!file && (
           <>
             <p className="hint">
-              用 CSV 补充身体记录，或用知微守护的个人 JSON 备份恢复完整档案。确认前不会写入数据。
+              用 CSV 补充身体记录，或用知微守护 v0.1 至 v0.3 的个人 JSON
+              备份恢复完整档案。确认前不会写入数据。
             </p>
             <button className="importSelect" onClick={() => input.current?.click()} disabled={reading}>
               <FileUp size={28} />
@@ -111,11 +113,12 @@ export default function ImportData({ profile, close, save }: Props) {
               </button>
             </div>
             <div className="importSample">
-              <span>日期,静息心率,睡眠时长,步数</span>
-              <span>2025-01-15,68,07:30,6284</span>
+              <span>{headers.join(',')}</span>
+              <span>2025-01-15,68,07:30,6284,45.2,16.5</span>
             </div>
             <p className="hint">
-              每行填写一天。日期必填，其他列至少填一项。睡眠可填 07:30 或 7.5，按分钟记录。缺失值请留空。
+              每天一行，日期必填，其余至少填一项，缺失值请留空。睡眠可填 07:30 或 7.5。HRV 只填 RMSSD
+              值，静息呼吸频率和 HRV 最多保留 1 位小数。旧版 CSV 可直接导入。
             </p>
           </>
         )}
@@ -165,7 +168,7 @@ export default function ImportData({ profile, close, save }: Props) {
                 </label>
               </fieldset>
             )}
-            <div className="importPreview">
+            <div className="importPreview importDays">
               <table>
                 <thead>
                   <tr>
@@ -173,6 +176,8 @@ export default function ImportData({ profile, close, save }: Props) {
                     <th>心率</th>
                     <th>睡眠</th>
                     <th>步数</th>
+                    <th>HRV</th>
+                    <th>呼吸</th>
                     <th>操作</th>
                   </tr>
                 </thead>
@@ -182,13 +187,15 @@ export default function ImportData({ profile, close, save }: Props) {
                     return (
                       <tr key={entry.date}>
                         <td>{entry.date}</td>
-                        <td>{entry.rhr ?? '—'}</td>
-                        <td>
+                        <td data-label="静息心率">{entry.rhr ?? '—'}</td>
+                        <td data-label="睡眠">
                           {min == null
                             ? '—'
                             : Math.floor(min / 60) + ':' + String(min % 60).padStart(2, '0')}
                         </td>
-                        <td>{entry.steps ?? '—'}</td>
+                        <td data-label="步数">{entry.steps ?? '—'}</td>
+                        <td data-label="HRV">{entry.hrv ?? '—'}</td>
+                        <td data-label="静息呼吸">{entry.resp ?? '—'}</td>
                         <td>{action}</td>
                       </tr>
                     )
@@ -196,6 +203,9 @@ export default function ImportData({ profile, close, save }: Props) {
                 </tbody>
               </table>
             </div>
+            <p className="hint">
+              HRV 为 RMSSD（毫秒），静息心率和静息呼吸频率均按每分钟次数显示。短横线表示缺失。
+            </p>
             {plan.actions.length > 30 && (
               <p className="hint">预览前 30 天，确认后处理全部 {plan.actions.length} 天。</p>
             )}

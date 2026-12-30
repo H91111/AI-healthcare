@@ -43,6 +43,12 @@ function range(x: unknown, label: string, min: number, max: number, integer = fa
   )
   return x
 }
+export function dailyDecimal(key: 'hrv' | 'resp', raw: unknown) {
+  const label = key === 'hrv' ? 'HRV（RMSSD 毫秒）' : '静息呼吸频率（次/分）'
+  const value = range(raw, label, 0.1, key === 'hrv' ? 1000 : 150)
+  requireThat(Number.isInteger(value * 10), label + '最多保留 1 位小数')
+  return value
+}
 function oneOf<T extends string>(x: unknown, items: readonly T[], label: string): T {
   requireThat(typeof x === 'string' && items.includes(x as T), label + '选项无效')
   return x as T
@@ -125,12 +131,18 @@ export function validateProfile(value: unknown): Profile {
       const rhr = row.rhr == null ? null : range(row.rhr, '静息心率', 1, 400, true)
       const sleep = row.sleep == null ? null : range(row.sleep, '睡眠时长', 0, 24)
       const steps = row.steps == null ? null : range(row.steps, '步数', 0, 500000, true)
-      requireThat(rhr !== null || sleep !== null || steps !== null, date + ' 没有任何身体指标')
       const source = oneOf(row.source, ['手动', '导入'] as const, '数据来源')
       const entry: Entry = { date, rhr, sleep, steps, source, recorded: time(row.recorded) }
+      if (row.hrv != null) entry.hrv = dailyDecimal('hrv', row.hrv)
+      if (row.resp != null) entry.resp = dailyDecimal('resp', row.resp)
+      const keys = ['rhr', 'sleep', 'steps', 'hrv', 'resp'] as const
+      requireThat(
+        keys.some((key) => entry[key] != null),
+        date + ' 没有任何身体指标',
+      )
       if (row.origins !== undefined) {
         const origins = obj(row.origins, '指标来源')
-        for (const key of ['rhr', 'sleep', 'steps'] as const) {
+        for (const key of keys) {
           if (origins[key] === undefined) continue
           requireThat(entry[key] != null, '缺失指标不能有录入来源')
           const input = obj(origins[key], '单项来源')

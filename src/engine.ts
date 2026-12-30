@@ -4,6 +4,8 @@ export type Day = {
   rhr?: number | null
   sleep?: number | null
   steps?: number | null
+  hrv?: number | null
+  resp?: number | null
 }
 
 /** 由用户填写，1–5 分，越高代表精力越充足、心情越好。 */
@@ -24,40 +26,23 @@ export type Metric = {
   delta: number | null
   count: number
 }
-type MetricName = 'rhr' | 'sleep' | 'steps'
+import {
+  assess,
+  changeText,
+  indicators,
+  names,
+  signals,
+  type Indicator,
+  type Period,
+} from './insight.ts'
+
 export type Analysis = {
   title: string
   summary: string
-  metrics: Record<MetricName, Metric>
+  metrics: Record<Indicator, Metric>
   changes: string[]
 }
-
-const dayMs = 86_400_000
 const round = (value: number) => Math.round(value * 10) / 10
-
-function read(day: Day | undefined, key: MetricName): number | null {
-  const value = day?.[key]
-  if (value == null || !Number.isFinite(value) || value < 0) return null
-  if (key === 'rhr' && value === 0) return null
-  if (key === 'sleep' && value > 24) return null
-  return value
-}
-
-function compare(current: Day | undefined, prior: Day[], key: MetricName): Metric {
-  const value = read(current, key)
-  const values = prior
-    .map((day) => read(day, key))
-    .filter((v): v is number => v !== null)
-    .sort((a, b) => a - b)
-  const count = values.length
-  if (count < 3) return { value, baseline: null, delta: null, count }
-
-  const mid = Math.floor(count / 2)
-  const median = count % 2 ? values[mid]! : (values[mid - 1]! + values[mid]!) / 2
-  const normalize = (v: number) => (key === 'sleep' ? Math.round(v * 60) / 60 : round(v))
-  const baseline = normalize(median)
-  return { value, baseline, delta: value === null ? null : normalize(value - baseline), count }
-}
 
 function headline(checkIn?: CheckIn): string {
   if (!checkIn) return '记录一下今天的感受'
@@ -68,73 +53,21 @@ function headline(checkIn?: CheckIn): string {
   return '给自己留几分钟'
 }
 
-// Flag a statistical outlier for review only. A short or constant reference
-// series cannot supply a useful interquartile range.
-function unusual(current: Day | undefined, prior: Day[], key: 'sleep' | 'rhr') {
-  const today = read(current, key)
-  const sorted = prior
-    .map((day) => read(day, key))
-    .filter((v) => v != null)
-    .sort((a, b) => a - b)
-  if (today == null || sorted.length < 7) return false
-  const quantile = (p: number) => {
-    const pos = (sorted.length - 1) * p
-    const i = Math.floor(pos)
-    return sorted[i] + (pos - i) * (sorted[Math.ceil(pos)] - sorted[i])
-  }
-  const lo = quantile(0.25),
-    hi = quantile(0.75),
-    margin = 1.5 * (hi - lo)
-  return margin > 0 && (today < lo - margin || today > hi + margin)
-}
-
-/** 最新一天单独展示，过去 14 个日历日按指标独立计算中位数。重复日期以最后一条为准。 */
-export function analyze(days: Day[], checkIn?: CheckIn): Analysis {
-  const byDate = new Map<number, Day>()
-  for (const day of days) {
-    const time = Date.parse(day.date + 'T00:00:00Z')
-    if (Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === day.date)
-      byDate.set(time, day)
-  }
-  const dates = [...byDate.keys()].sort((a, b) => b - a)
-  const last = dates[0]
-  const current = last === undefined ? undefined : byDate.get(last)
-  const prior =
-    last === undefined
-      ? []
-      : dates
-          .slice(1)
-          .filter((time) => last - time <= 14 * dayMs)
-          .map((time) => byDate.get(time)!)
-  const metrics = {
-    rhr: compare(current, prior, 'rhr'),
-    sleep: compare(current, prior, 'sleep'),
-    steps: compare(current, prior, 'steps'),
-  }
-
-  // 当天步数可能还在增长，不将它与完整日的步数直接比较后给出建议。
-  const changes: string[] = []
-  for (const key of ['sleep', 'rhr'] as const) {
-    const { count, delta } = metrics[key]
-    if (delta === null) continue
-    const subject = key === 'sleep' ? '睡眠' : '静息心率'
-    const diff =
-      key === 'sleep'
-        ? (delta > 0 ? '多 ' : '少 ') + Math.round(Math.abs(delta) * 60) + ' 分钟'
-        : (delta > 0 ? '高 ' : '低 ') + Math.abs(delta) + ' 次/分'
-    changes.push(subject + '与此前 ' + count + ' 天的中位数相比' + (delta === 0 ? '持平' : diff))
-  }
-  let summary = changes.join('，') + '。'
-  if (!changes.length) {
-    summary =
-      metrics.sleep.value === null && metrics.rhr.value === null
-        ? '暂无当天的睡眠或静息心率记录，可以先记录自己的感受。'
-        : '过去两周同一指标至少有 3 天记录后，就能和自己平时的水平比较。'
-  }
-  const outliers = (['sleep', 'rhr'] as const)
-    .filter((key) => unusual(current, prior, key))
-    .map((k) => (k === 'sleep' ? '睡眠时长' : '静息心率'))
-  return { title: headline(checkIn), summary, metrics, changes: outliers }
+/** 与分析页使用同一套基线和同一批日期。 */
+export function analyze(days: Day[], checkIn?: CheckIn, period: Period = 14, target?: string) {
+  const report = assess(days, target, period)
+  const metrics = Object.fromEntries(indicators.map((k) => [k, report.rows[k].metric])) as Record<
+    Indicator,
+    Metric
+  >
+  const changes = report.flags.map((k) => names[k])
+  const compared = signals.map((k) => changeText(report.rows[k])).filter(Boolean)
+  const summary = compared.length
+    ? compared.join('，') + '。'
+    : report.observed.length
+      ? '同一指标累积至少 3 天历史记录后，可以比较个人基线。'
+      : '暂时没有当天可比较的指标。'
+  return { title: headline(checkIn), summary, metrics, changes, report }
 }
 
 export const activities: Activity[] = [

@@ -40,6 +40,7 @@ test('空白项不删除已有数据，变更仅在选择合并后生效，重�
   assert.equal(merged.days[0].rhr, 65)
   assert.equal(merged.days[0].steps, 0)
   assert.equal(merged.days[0].sleep, 7.5)
+  assert.ok(!('hrv' in merged.days[0]) && !('resp' in merged.days[0]))
   assert.equal(old.rhr, 71)
   const again = planCSV(merged.days, incoming, 'merge')
   assert.equal(again.skipped, 2)
@@ -99,7 +100,7 @@ test('旧版个人备份恢复完整记录，拒绝演示数据和不正确的�
   )
   for (const extra of [
     { mode: 'demo' },
-    { version: 3 },
+    { version: 4 },
     { days: [{ ...old, source: '演示' }] },
     { health: { contactName: '小林', contactPhone: '-----' } },
     { moods: [{ ...original.moods[0], demo: true }] },
@@ -108,4 +109,82 @@ test('旧版个人备份恢复完整记录，拒绝演示数据和不正确的�
   ])
     assert.throws(() => parseBackup(JSON.stringify({ mode: 'personal', ...v2, ...extra })))
   assert.throws(() => parseBackup('{"mode":"personal"}'))
+})
+
+test('v0.3 模板为空，支持仅填 HRV 或静息呼吸频率、任意列序，旧记录无新增字段', () => {
+  assert.equal(
+    dailyCSV([]),
+    '\uFEFF日期,静息心率,睡眠时长,步数,HRV（RMSSD 毫秒）,静息呼吸频率（次/分）\r\n',
+  )
+  const rows = parseCSV('呼吸频率,日期,心率变异性（毫秒）\n,2025-1-15,0.1\n150,2025-1-16,').entries
+  assert.equal(rows[0].hrv, 0.1)
+  assert.ok(!('resp' in rows[0]))
+  assert.equal(rows[1].resp, 150)
+  assert.ok(!('hrv' in rows[1]))
+  const restore = (days) =>
+    parseBackup(JSON.stringify({ mode: 'personal', version: 3, ...createProfile(), days }))
+  assert.deepEqual(restore(rows).days, rows)
+  const csv = dailyCSV([old, rows[1]])
+  const [legacy, breathing] = parseCSV(csv).entries
+  assert.ok(!('hrv' in legacy) && !('resp' in legacy))
+  assert.ok(!('hrv' in breathing))
+  assert.equal(breathing.resp, 150)
+  const { entries, duplicates } = parseCSV(
+    'date,HRV_RMSSD_MS,resting_respiratory_rate\n2025-1-15,1000,\n2025-1-15,,0.1',
+  )
+  assert.equal(duplicates, 1)
+  assert.equal(entries[0].hrv, 1000)
+  assert.equal(entries[0].resp, 0.1)
+  const [both] = parseCSV(dailyCSV(entries)).entries
+  assert.equal(both.hrv, 1000)
+  assert.equal(both.resp, 0.1)
+  assert.deepEqual(restore(entries).days, entries)
+})
+
+test('新旧格式 CSV 交替导入和手动修改保留未变更指标的来源和时间，v0.3 备份可恢复', () => {
+  const original = { ...old, hrv: 38.6, resp: 16.2 }
+  const data = parseCSV('date,hrv,resp\n2025-01-15,,15.5')
+  assert.deepEqual(planCSV([original], data, 'skip').days, [original])
+  const [merged] = planCSV([original], data, 'merge').days
+  assert.equal(merged.hrv, original.hrv)
+  assert.equal(merged.resp, 15.5)
+  assert.deepEqual(merged.origins.hrv, { source: '手动', recorded: original.recorded })
+  assert.equal(merged.origins.resp, undefined)
+  assert.equal(planCSV([merged], data, 'merge').skipped, 1)
+  const [legacy] = planCSV([merged], parseCSV('日期,步数\n2025-01-15,250'), 'merge').days
+  assert.equal(legacy.hrv, original.hrv)
+  assert.equal(legacy.resp, 15.5)
+  const edit = keepOrigins(
+    { ...original, steps: 250, hrv: 40, resp: 15.5, recorded: '2025-01-17T12:00:00.000Z' },
+    legacy,
+  )
+  assert.deepEqual(edit.origins.resp, { source: '导入', recorded: merged.recorded })
+  assert.equal(edit.origins.hrv, undefined)
+  const backup = { mode: 'personal', version: 3, ...createProfile(), days: [edit] }
+  assert.deepEqual(parseBackup(JSON.stringify(backup)).days, [edit])
+  edit.origins.resp.source = '演示'
+  assert.throws(() => parseBackup(JSON.stringify(backup)), /来源/)
+})
+
+test('CSV 和备份拒绝新指标的零值、越界、过多小数及无对应读数的来源', () => {
+  const fromJSON = (day) =>
+    parseBackup(JSON.stringify({ mode: 'personal', version: 3, ...createProfile(), days: [day] }))
+  for (const [key, max, label] of [
+    ['hrv', 1000, /HRV/],
+    ['resp', 150, /静息呼吸频率/],
+  ]) {
+    for (const value of [0, -0.1, 0.01, 15.63, max + 0.1, 'NaN']) {
+      assert.throws(() => parseCSV('日期,' + key + '\n2025-1-15,' + value), label)
+      assert.throws(() => fromJSON({ ...old, [key]: value }), label)
+    }
+    assert.throws(() => fromJSON({ ...old, [key]: '16.5' }), label)
+    assert.throws(
+      () => fromJSON({ ...old, origins: { [key]: { recorded: old.recorded, source: '手动' } } }),
+      /缺失指标/,
+    )
+    assert.throws(() => parseCSV('date,' + key + '\n2025-1-15,16\n2025-1-15,16.5'), /第 3 行.*冲突/)
+  }
+  assert.throws(() => parseCSV('日期,呼吸频率,resp\n2025-1-15,12,12'), /重复/)
+  assert.throws(() => parseCSV('日期,hrv,resp\n2025-1-15,,'), /至少/)
+  assert.deepEqual(fromJSON({ ...old, hrv: null, resp: null }).days, [old])
 })

@@ -89,6 +89,84 @@ test('档案在重启后保留，不同账户数据隔离，旧版本和无效�
   assert.deepEqual((await api('session', undefined, b.cookie)).data, b.data)
 })
 
+test('v0.2 日记录可原样重开，新增及单独更新 HRV、呼吸频率和分项来源后保持隔离', async (t) => {
+  const { api, dbPath, restart } = await start(t)
+  const a = await api('register', first)
+  const b = await api('register', second)
+  const save = (account, revision, days) =>
+    api(
+      'profile',
+      { userId: account.data.user.id, revision, profile: { ...account.data.profile, days } },
+      account.cookie,
+    )
+  const read = async (account) => (await api('session', undefined, account.cookie)).data.profile.days
+  const original = { source: '导入', recorded: sample.recorded }
+  const manual = { source: '手动', recorded: '2024-03-02T06:00:00.000Z' }
+  const legacy = { ...sample, origins: { rhr: original } }
+  const untouched = { ...sample, date: '2024-03-01' }
+  // v0.2 records have neither of the two new properties, not even null placeholders.
+  assert.equal((await save(a, 0, [legacy, untouched])).status, 200)
+  await restart()
+  assert.deepEqual(await read(a), [legacy, untouched])
+
+  const expanded = {
+    ...legacy,
+    hrv: 48.2,
+    resp: 15.7,
+    origins: { ...legacy.origins, hrv: manual, resp: original },
+  }
+  const onlyNewMetrics = {
+    ...sample,
+    date: '2024-03-02',
+    rhr: null,
+    steps: null,
+    resp: 14.5,
+    origins: { resp: original },
+  }
+  // The schema omits unmeasured optional fields, including explicit nulls, without inventing zeros.
+  const otherAccount = { ...sample, hrv: 53.1 }
+  assert.equal((await save(b, 0, [{ ...otherAccount, resp: null }])).status, 200)
+  assert.equal((await save(a, 1, [expanded, untouched, { ...onlyNewMetrics, hrv: null }])).status, 200)
+  assert.deepEqual(await read(a), [expanded, untouched, onlyNewMetrics])
+  const changed = {
+    ...expanded,
+    hrv: 51.4,
+    resp: 16.1,
+    origins: { ...expanded.origins, resp: manual },
+  }
+  const days = [changed, untouched, onlyNewMetrics]
+  assert.equal((await save(a, 2, days)).status, 200)
+  const db = new DatabaseSync(dbPath, { readOnly: true })
+  try {
+    const physical = db
+      .prepare('SELECT extra FROM daily_records WHERE user_id = ? AND date = ?')
+      .get(a.data.user.id, sample.date)
+    assert.deepEqual(JSON.parse(physical.extra), {
+      hrv: changed.hrv,
+      resp: changed.resp,
+      origins: changed.origins,
+    })
+  } finally {
+    db.close()
+  }
+  for (const key of ['hrv', 'resp']) {
+    const origins = { ...changed.origins, [key]: { ...manual, source: '演示' } }
+    assert.equal((await save(a, 3, [{ ...changed, origins }])).status, 400)
+  }
+  await restart()
+  assert.deepEqual(await read(a), days)
+  assert.deepEqual(await read(b), [otherAccount])
+
+  // Remove one field and then its entire day without affecting the second account.
+  const cleared = { ...legacy, resp: changed.resp, origins: { rhr: original, resp: manual } }
+  assert.equal((await save(a, 3, [{ ...cleared, hrv: null }, untouched])).status, 200)
+  assert.deepEqual(await read(a), [cleared, untouched])
+  assert.equal((await save(a, 4, [untouched])).status, 200)
+  await restart()
+  assert.deepEqual(await read(a), [untouched])
+  assert.deepEqual(await read(b), [otherAccount])
+})
+
 test('只修改偏好不会重写日记录，混合保存只写入变更日期', async (t) => {
   const { api, dbPath } = await start(t)
   const { cookie, data } = await api('register', first)

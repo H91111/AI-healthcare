@@ -41,6 +41,7 @@
 .importSample {
   display: grid;
   gap: 7px;
+  overflow-wrap: anywhere;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
   color: #585b71;
@@ -149,5 +150,53 @@
   }
   .importSample {
     font-size: 12px;
+  }
+}
+@media (max-width: 500px) {
+  .importDays {
+    max-height: min(38dvh, 265px);
+  }
+  .importDays table,
+  .importDays tbody {
+    display: block;
+    font-size: 14px;
+  }
+  .importDays thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .importDays tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding-bottom: 6px;
+  }
+  .importDays td {
+    padding: 6px 4px;
+  }
+  .importDays td:first-child,
+  .importDays td:last-child {
+    padding: 8px 12px;
+    background: #f6f6fb;
+    font-weight: 600;
+    grid-row: 1;
+  }
+  .importDays td:first-child {
+    grid-column: 1 / 3;
+    text-align: left;
+  }
+  .importDays td:last-child {
+    grid-column: 3;
+    text-align: right;
+    color: var(--main);
+  }
+  .importDays td[data-label]::before {
+    display: block;
+    margin-bottom: 3px;
+    content: attr(data-label);
+    font-size: 12px;
+    color: var(--muted);
   }
 }

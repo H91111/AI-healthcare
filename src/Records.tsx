@@ -2,13 +2,14 @@ import { useState } from 'react'
 import { ChevronRight, Pencil, Plus, Trash2, FileUp } from 'lucide-react'
 import { keys, metrics, Trend, type Key } from './Charts'
 import { activities, type Analysis } from './engine'
+import { names, type Report } from './insight'
 import { dateKey, format, scale, stamp, type Profile } from './model'
 import { ratings } from './Explore'
 
 type RecordsProps = {
   profile: Profile
   ingest?: () => void
-  an: Analysis
+  an: Analysis & { report: Report }
   metric: Key
   pick: (k: Key) => void
   edit: (d: string) => void
@@ -62,8 +63,8 @@ export function Records({ profile: p, an, metric, pick, edit, feel, remove, inge
           <div className="bar">
             <div className="row tabs">
               {keys.map((k, i) => (
-                <button key={k} aria-pressed={k === metric} onClick={() => pick(k)}>
-                  {['静息心率', '睡眠', '步数'][i]}
+                <button key={k} title={names[k]} aria-pressed={k === metric} onClick={() => pick(k)}>
+                  {['静息心率', '睡眠', '步数', 'HRV', '呼吸'][i]}
                 </button>
               ))}
             </div>
@@ -74,6 +75,7 @@ export function Records({ profile: p, an, metric, pick, edit, feel, remove, inge
             >
               <option value={7}>近 7 天</option>
               <option value={14}>近 14 天</option>
+              <option value={28}>近 28 天</option>
             </select>
           </div>
           <div className="metricSummary">
@@ -84,8 +86,14 @@ export function Records({ profile: p, an, metric, pick, edit, feel, remove, inge
           </div>
           <Trend k={metric} big count={length} days={p.days} />
           <p className="hint">
-            基线取今天之前 14 天内的中位数，当前有 {m.count} 天有效数据，至少需要 3
-            天。缺失处留空，今日步数仍可能增加。
+            基线取今天之前 {an.report.period} 天内的中位数，当前有 {m.count} 天有效数据，至少需要 3
+            天。缺失处留空。
+            {metric === 'steps'
+              ? '今日步数仍可能增加。'
+              : metric === 'hrv'
+                ? '仅比较同一口径的 RMSSD 记录。'
+                : ''}{' '}
+            <a href="#insights">查看多指标分析 →</a>
           </p>
         </section>
       )}
@@ -116,7 +124,7 @@ export function Records({ profile: p, an, metric, pick, edit, feel, remove, inge
                   <div className="logDetails">
                     {keys.map((k, j) => (
                       <span key={k}>
-                        {['心率', '睡眠', '步数'][j]} {format(row[k], k)}
+                        {['心率', '睡眠', '步数', 'HRV', '呼吸'][j]} {format(row[k], k)}
                         {row.origins && row[k] != null && (
                           <small>
                             {(row.origins[k] ?? row).source} · {stamp((row.origins[k] ?? row).recorded)}
@@ -219,7 +227,7 @@ export function AnalysisInfo({
   feel,
 }: {
   p: Profile
-  an: Analysis
+  an: Analysis & { report: Report }
   learned: boolean
   go: () => void
   feel: () => void
@@ -248,13 +256,13 @@ export function AnalysisInfo({
       <details>
         <summary>怎样判断差异较大？</summary>
         <p className="hint">
-          只对静息心率和睡眠做统计比较。过去 14 天至少有 7
+          比较静息心率、睡眠、HRV 和静息呼吸频率。过去 {an.report.period} 天至少有 7
           天有效值且四分位距大于零时，当天数值低于下四分位数或高于上四分位数超过 1.5
           个四分位距才提示。这是统计标记，没有提示也不能排除健康问题。
         </p>
       </details>
       <p className="hint">
-        基线按此前 14 天内各项有效记录的中位数计算，至少需 3
+        基线按此前 {an.report.period} 天内各项有效记录的中位数计算，至少需 3
         天。今日步数可能还在增长。数据变化仅供回顾，无法判断疾病。
       </p>
       <h3>活动怎样排序？</h3>

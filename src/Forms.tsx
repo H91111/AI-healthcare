@@ -11,7 +11,6 @@ import {
   type Profile,
 } from './model'
 import { Dialog } from './Dialog'
-import { keys, metrics } from './Charts'
 import type { CheckIn } from './engine'
 
 type Close = { close: () => void }
@@ -92,16 +91,25 @@ export function DayForm({
         onSubmit={(e) => {
           e.preventDefault()
           const data = new FormData(e.currentTarget)
-          const number = (key: string) => (data.get(key) === '' ? null : Number(data.get(key)))
+          const number = (key: string) => {
+            const value = data.get(key)
+            return value == null || value === '' ? null : Number(value)
+          }
           const rhr = number('rhr'),
             h = number('hours'),
             m = number('minutes'),
-            steps = number('steps')
+            steps = number('steps'),
+            hrv = number('hrv'),
+            resp = number('resp')
           const sleep = h == null && m == null ? null : ((h ?? 0) * 60 + (m ?? 0)) / 60
           if (!date || date < '2000-01-01' || date > dateKey()) return setError('请选择有效的记录日期。')
-          if (rhr == null && sleep == null && steps == null) return setError('至少填写一项数据。')
+          if ([rhr, sleep, steps, hrv, resp].every((value) => value == null))
+            return setError('至少填写一项数据。')
           if (sleep != null && sleep > 24) return setError('睡眠时长不能超过 24 小时。')
-          save(keepOrigins({ date, source: '手动', recorded: now(), sleep, rhr, steps }, entry))
+          const next: Entry = { date, source: '手动', recorded: now(), sleep, rhr, steps }
+          if (hrv != null) next.hrv = hrv
+          if (resp != null) next.resp = resp
+          save(keepOrigins(next, entry))
         }}
       >
         <label className="field">
@@ -150,9 +158,37 @@ export function DayForm({
             defaultValue={entry?.steps ?? ''}
           />
         </label>
+        <div className="row two" style={{ alignItems: 'flex-end' }}>
+          <label className="field">
+            HRV（毫秒）
+            <input
+              name="hrv"
+              type="number"
+              inputMode="decimal"
+              min="0.1"
+              max="1000"
+              step="0.1"
+              placeholder="未记录"
+              defaultValue={entry?.hrv ?? ''}
+            />
+          </label>
+          <label className="field">
+            静息呼吸频率（次/分）
+            <input
+              name="resp"
+              type="number"
+              inputMode="decimal"
+              min="0.1"
+              max="150"
+              step="0.1"
+              placeholder="未记录"
+              defaultValue={entry?.resp ?? ''}
+            />
+          </label>
+        </div>
         <p className="hint">
           {entry ? '保存将更新当天记录，未改动的读数保留原来源。' : ''}
-          只填写已有的测量值，空白项记为缺失。
+          HRV 只填 RMSSD 值，呼吸频率请填静息读数。两项最多保留 1 位小数。没有测量的项目请留空。
         </p>
         {error && <p role="alert">{error}</p>}
         <button className="primary full">保存数据</button>

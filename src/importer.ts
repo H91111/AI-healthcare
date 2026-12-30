@@ -1,16 +1,50 @@
 import Papa from 'papaparse'
-import { validateProfile } from '../server/schema.ts'
+import { dailyDecimal, validateProfile } from '../server/schema.ts'
 import { dateKey, keepOrigins, now, type Entry, type Profile } from './model.ts'
 
 export const maxBytes = 4 * 1024 * 1024
 const limit = 10_000
-const headers = ['日期', '静息心率', '睡眠时长', '步数']
-const keys = ['rhr', 'sleep', 'steps'] as const
+export const headers = [
+  '日期',
+  '静息心率',
+  '睡眠时长',
+  '步数',
+  'HRV（RMSSD 毫秒）',
+  '静息呼吸频率（次/分）',
+]
+const keys = ['rhr', 'sleep', 'steps', 'hrv', 'resp'] as const
 const aliases = [
   ['日期', '记录日期', 'date'],
   ['静息心率', '静息心率(次/分)', 'rhr', 'resting_heart_rate'],
   ['睡眠时长', '睡眠时长(小时)', '睡眠(小时)', '睡眠', 'sleep', 'sleep_hours'],
   ['步数', '当天步数', 'steps'],
+  [
+    'hrv',
+    'hrv_ms',
+    'hrv_rmssd_ms',
+    'hrv_rmssd',
+    'rmssd',
+    'rmssd_ms',
+    'hrv(ms)',
+    'hrv(毫秒)',
+    'hrv(rmssd)',
+    'hrv(rmssdms)',
+    'hrv(rmssd毫秒)',
+    '心率变异性',
+    '心率变异性(毫秒)',
+    '心率变异性(rmssd)',
+    '心率变异性(rmssd毫秒)',
+  ],
+  [
+    'resp',
+    'resp_bpm',
+    'respiratory_rate',
+    'resting_respiratory_rate',
+    '呼吸频率',
+    '呼吸频率(次/分)',
+    '静息呼吸频率',
+    '静息呼吸频率(次/分)',
+  ],
 ]
 
 export type CSVData = { entries: Entry[]; duplicates: number }
@@ -62,7 +96,7 @@ export function parseCSV(text: string): CSVData {
   if (rows.errors.length) throw new Error('CSV 引号或分隔符有误，请检查后重试。')
   const header = rows.data[0] ?? []
   const columns = header.map((s) => {
-    const normalized = s.trim().toLowerCase().replace(/[（]/g, '(').replace(/[）]/g, ')')
+    const normalized = s.toLowerCase().replace(/\s+/g, '').replace(/（/g, '(').replace(/）/g, ')')
     return aliases.findIndex((group) => group.includes(normalized))
   })
   if (columns.includes(-1))
@@ -89,6 +123,13 @@ export function parseCSV(text: string): CSVData {
         sleep: parseSleep(cell(2)),
         steps: numberCell(cell(3), 0, 500000, '步数'),
       }
+      for (const key of ['hrv', 'resp'] as const) {
+        const raw = cell(keys.indexOf(key) + 1)
+        if (!raw) continue
+        if (!/^\d+(\.\d)?$/.test(raw))
+          throw new Error(headers[keys.indexOf(key) + 1] + '请填数字，最多保留 1 位小数。')
+        item[key] = dailyDecimal(key, Number(raw))
+      }
       if (keys.every((k) => item[k] == null)) throw new Error('至少需要一项身体数据。')
       const prev = map.get(date)
       if (prev) {
@@ -98,7 +139,7 @@ export function parseCSV(text: string): CSVData {
             throw new Error(
               date + ' 的' + headers[keys.indexOf(k) + 1] + '与文件内另一条记录冲突，请核对。',
             )
-          item[k] ??= prev[k]
+          if (item[k] == null && prev[k] != null) item[k] = prev[k]
         }
       }
       map.set(date, item)
@@ -120,7 +161,11 @@ export function planCSV(current: Entry[], data: CSVData, rule: ConflictRule) {
     if (old && (rule === 'skip' || keys.every((k) => entry[k] == null || entry[k] === old[k])))
       return { entry, action: '跳过' }
     const merged = { ...entry }
-    if (old) for (const k of keys) merged[k] ??= old[k]
+    if (old) {
+      for (const k of keys) {
+        if (merged[k] == null && old[k] != null) merged[k] = old[k]
+      }
+    }
     const result = keepOrigins(merged, old)
     map.set(entry.date, result)
     return { entry: result, action: old ? '更新' : '新增' }
@@ -149,8 +194,8 @@ export function parseBackup(text: string): Profile {
     throw new Error('文件不是有效的个人档案备份。')
   const { mode, version, exportedAt, ...profile } = data as Record<string, unknown>
   if (mode !== 'personal') throw new Error('仅支持个人模式的备份，不能恢复演示档案。')
-  if (version !== undefined && version !== 2)
-    throw new Error('暂不支持此备份版本，请使用 v0.1 或 v0.2 个人备份。')
+  if (version !== undefined && version !== 2 && version !== 3)
+    throw new Error('暂不支持此备份版本，请使用 v0.1 至 v0.3 的个人备份。')
   return validateProfile(profile)
 }
 
@@ -159,7 +204,7 @@ export function dailyCSV(days: Entry[]): string {
     const minutes = d.sleep == null ? null : Math.round(d.sleep * 60)
     const sleep =
       minutes == null ? '' : Math.floor(minutes / 60) + ':' + String(minutes % 60).padStart(2, '0')
-    return [d.date, d.rhr ?? '', sleep, d.steps ?? '']
+    return [d.date, d.rhr ?? '', sleep, d.steps ?? '', d.hrv ?? '', d.resp ?? '']
   })
   return '\uFEFF' + Papa.unparse([headers, ...rows], { newline: '\r\n' }) + '\r\n'
 }

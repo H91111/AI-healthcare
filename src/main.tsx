@@ -1,7 +1,9 @@
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState, useRef, useMemo } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   House,
+  ScanHeart,
+  Watch,
   ChartNoAxesColumn,
   Compass,
   ShieldCheck,
@@ -38,13 +40,17 @@ import ImportData from './Import'
 import Health from './Health'
 import './accounts.css'
 
-const pages = ['今日概览', '健康记录', '活动探索', '安全守护', '我的档案']
-const icons = [House, ChartNoAxesColumn, Compass, ShieldCheck, UserRound]
-const paths = ['today', 'records', 'explore', 'safety', 'profile']
+import { Insights } from './Insights'
+import { explain, type Period } from './insight'
+import './insights.css'
+
+const pages = ['今日概览', '健康记录', '活动探索', '安全守护', '我的档案', '状态分析', '模拟手表']
+const icons = [House, ChartNoAxesColumn, Compass, ShieldCheck, UserRound, ScanHeart]
+const paths = ['today', 'records', 'explore', 'safety', 'profile', 'insights', 'watch']
 const pageFromURL = () => Math.max(0, paths.indexOf(location.hash.slice(1)))
 function demoData(): Profile {
   try {
-    const raw = localStorage.getItem('zhiwei.v2.demo')
+    const raw = localStorage.getItem('zhiwei.v3.demo')
     if (raw) return JSON.parse(raw)
   } catch {
     /* Browsing without storage still permits viewing the sample. */
@@ -67,6 +73,7 @@ function App({
   const [p, setProfile] = useState(() => session?.profile ?? demoData())
   const [write] = useState(() => makeWriter(session, p))
   const [page, setPage] = useState(pageFromURL)
+  const [period, setPeriod] = useState<Period>(14)
   const [metric, pick] = useState<Key>('rhr')
   const [date, setDate] = useState(dateKey())
   const [today, setToday] = useState(dateKey())
@@ -189,8 +196,8 @@ function App({
   }
   const check = p.moods.findLast((item) => item.day === today)
   const state = check ? { mood: check.mood, energy: check.energy } : undefined
-  const current = p.days.find((day) => day.date === today)
-  const analysis = analyze([...p.days.filter((d) => d.date < today), current ?? { date: today }], state)
+  const analysis = useMemo(() => analyze(p.days, check, period, today), [p.days, check, period, today])
+  const overview = explain(analysis.report, state)
   const { options, learned } = ranked(
     p.personalize ? state : undefined,
     p.personalize ? p.feedback : [],
@@ -224,17 +231,20 @@ function App({
             知微守护
           </button>
           <nav aria-label="主导航">
-            {pages.map((name, i) => {
+            {[0, 5, 1, 2, 3, 4].map((i) => {
+              const name = pages[i]
               const Icon = icons[i]
               return (
                 <a
                   key={name}
                   className="row"
                   href={'#' + paths[i]}
-                  aria-current={page === i ? 'page' : undefined}
+                  aria-current={page === i || (i === 5 && page === 6) ? 'page' : undefined}
+                  aria-label={name}
                 >
                   <Icon size={20} />
-                  {name}
+                  <span>{name}</span>
+                  <span className="navShort">{['首页', '记录', '探索', '守护', '档案', '分析'][i]}</span>
                 </a>
               )
             })}
@@ -282,15 +292,15 @@ function App({
                   <Sparkle size={24} />
                 </span>
               </h1>
-              <p>{analysis.changes.length ? '今天有数据变化，看看状态解读。' : analysis.title + '。'}</p>
+              <p>{overview.review ? overview.title + '。' : analysis.title + '。'}</p>
               <div className="row heroButtons">
                 <button className="primary" onClick={() => show('check')}>
                   <Plus />
                   记录感受
                 </button>
-                <button className="secondary" onClick={() => show('analysis')}>
+                <button className="secondary" onClick={() => go(5)}>
                   <Sparkle />
-                  状态解读
+                  状态分析
                 </button>
               </div>
             </section>
@@ -304,7 +314,7 @@ function App({
               </button>
             </div>
             <div className="trio">
-              {keys.map((k) => (
+              {keys.slice(0, 3).map((k) => (
                 <MetricCard
                   key={k}
                   k={k}
@@ -317,6 +327,26 @@ function App({
                   }}
                 />
               ))}
+            </div>
+            <div className="insHome">
+              <button onClick={() => go(5)}>
+                <ScanHeart size={22} />
+                <span>
+                  <b>{overview.title}</b>
+                  <small>
+                    个人基线 · 过去 {period} 天 · 已比较 {analysis.report.tested.length} 项
+                  </small>
+                </span>
+                <ChevronRight size={17} />
+              </button>
+              <button onClick={() => go(6)}>
+                <Watch size={22} />
+                <span>
+                  <b>模拟手表</b>
+                  <small>体验 4 种实时数据流</small>
+                </span>
+                <ChevronRight size={17} />
+              </button>
             </div>
             {session && !p.days.length && (
               <div className="firstImport bar">
@@ -350,6 +380,22 @@ function App({
               暂未连接穿戴设备。
             </footer>
           </>
+        )}
+        {(page === 5 || page === 6) && (
+          <Insights
+            watch={page === 6}
+            profile={p}
+            demo={!session}
+            today={today}
+            period={period}
+            setPeriod={setPeriod}
+            edit={edit}
+            feel={() => show('check')}
+            explore={() => {
+              setMinutes(5)
+              go(2)
+            }}
+          />
         )}
         {page === 1 && (
           <Records

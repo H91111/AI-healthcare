@@ -15,7 +15,7 @@ service.once('error', (err) => {
   process.exitCode = 1
 })
 service.listen(port, '127.0.0.1', () => {
-  console.log('知微守护 v0.2 已启动  ' + url)
+  console.log('知微守护 v0.3 已启动  ' + url)
   console.log('使用期间请保留此窗口。关闭窗口或按 Ctrl+C 停止服务。')
   if (
     process.platform === 'win32' &&

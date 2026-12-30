@@ -3,14 +3,15 @@ import { activities, recommend, type Activity, type CheckIn, type Day, type Feed
 
 export type Mode = 'demo' | 'personal'
 type Origin = { source: '演示' | '手动' | '导入'; recorded: string }
-export type Entry = Day & Origin & { origins?: Partial<Record<'rhr' | 'sleep' | 'steps', Origin>> }
+export type Entry = Day &
+  Origin & { origins?: Partial<Record<'rhr' | 'sleep' | 'steps' | 'hrv' | 'resp', Origin>> }
 
 // Store exceptions only. An unchanged value keeps its original timestamp and source
 // even if the other readings for that day are imported or edited repeatedly.
 export function keepOrigins(next: Entry, previous?: Entry): Entry {
   if (!previous) return next
   const origins: Entry['origins'] = {}
-  for (const key of ['rhr', 'sleep', 'steps'] as const) {
+  for (const key of ['rhr', 'sleep', 'steps', 'hrv', 'resp'] as const) {
     if (next[key] == null || next[key] !== previous[key]) continue
     const { source, recorded } = previous.origins?.[key] ?? previous
     if (next.source !== source || next.recorded !== recorded) origins[key] = { source, recorded }
@@ -75,6 +76,10 @@ export function blank(mode: Mode): Profile {
         date: dateKey(i - 14),
         rhr: v,
         sleep: minutes[i] / 60,
+        hrv: [54, 50, 49, 56, 52, 53, 48, 53, 38, 49, 51, 43, 54, 53, 52][i],
+        resp: [15, 15.8, 14.8, 15.6, 15.3, 15.2, 14.9, 15.2, 16.6, 15.3, 14.9, 15.9, 14.8, 15.1, 15.1][
+          i
+        ],
         steps: steps[i],
         source: '演示',
         recorded: now(),
@@ -98,9 +103,11 @@ export function sleepText(hours: number) {
   const min = Math.round(hours * 60)
   return Math.floor(min / 60) + ' 小时 ' + (min % 60) + ' 分'
 }
-export function format(v: number | null | undefined, k: 'rhr' | 'sleep' | 'steps') {
+export function format(v: number | null | undefined, k: Exclude<keyof Day, 'date'>) {
   if (v == null) return '未记录'
-  return k === 'sleep' ? sleepText(v) : v.toLocaleString('zh-CN') + (k === 'rhr' ? ' 次/分' : ' 步')
+  return k === 'sleep'
+    ? sleepText(v)
+    : v.toLocaleString('zh-CN') + (k === 'hrv' ? ' 毫秒' : k === 'steps' ? ' 步' : ' 次/分')
 }
 
 // A small contextual ridge model. Only ratings paired with an actual check-in
