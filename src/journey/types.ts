@@ -50,7 +50,8 @@ export type Episode = {
     at: string
     hints: Reason[]
     version: string
-    policy?: 'precision-v2'
+    policy?: 'precision-v2' | 'adaptive-v3'
+    reference?: Reason[] // same-event v0.8 baseline before user input
     features?: number[]
     learned?: Reason[]
     first?: boolean
@@ -59,6 +60,7 @@ export type Episode = {
   createdAt: string // ISO UTC
   updatedAt: string
   trial?: { studyId: string; yes: Reason[]; no: Reason[]; at: string; invalid?: true }
+  skipLearning?: true // excluded from learning and trial exports
   demo?: true
 }
 export type CarePlan = {

@@ -97,7 +97,8 @@ try {
   await q('.jt-row').first().waitFor()
   const saved = (await get()).episodes[0]
   assert.equal(saved.answers.impact, '有顾虑但没影响')
-  assert.equal(saved.snapshot.policy, 'precision-v2')
+  assert.equal(saved.snapshot.policy, 'adaptive-v3')
+  assert.deepEqual(saved.snapshot.reference, ['时间冲突'])
   assert.deepEqual(saved.reasons, ['时间冲突'])
   assert.deepEqual(saved.denied ?? [], [])
   assert.deepEqual(saved.snapshot.hints, ['时间冲突'])

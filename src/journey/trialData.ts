@@ -1,4 +1,4 @@
-import { reasons, type Journey, type Reason } from './types.ts'
+import { reasons, type Journey, type Episode, type Reason } from './types.ts'
 import type { TrialRow } from './trialModel.ts'
 
 const protocol = 'zhitong-independent-v1'
@@ -17,6 +17,37 @@ export function withdraw(data: Journey): Journey {
   }
 }
 
+// The on-screen independent comparison and exported trial must use the same records.
+export function independentTrial(e: Episode, study: Journey['study']) {
+  const { snapshot: s, trial: t } = e
+  return (
+    !!study &&
+    t?.studyId === study.id &&
+    !(
+      !t ||
+      t.invalid ||
+      e.skipLearning ||
+      e.demo ||
+      e.pain?.source === '模拟手表' ||
+      !['缩短', '换方式', '没去'].includes(e.outcome) ||
+      !s?.first ||
+      s.version !== 'personal-v1' ||
+      !s.features ||
+      !(
+        Date.parse(study.startedAt) <= Date.parse(e.createdAt) &&
+        Date.parse(e.createdAt) <= Date.parse(s.at) &&
+        Date.parse(s.at) <= Date.parse(t.at) &&
+        Date.parse(t.at) <= Date.parse(e.updatedAt)
+      ) ||
+      targets.some(
+        (r) =>
+          t.yes.includes(r) !== e.reasons.includes(r) ||
+          t.no.includes(r) !== (e.denied ?? []).includes(r),
+      )
+    )
+  )
+}
+
 // Do not export journal IDs, timestamps, account details, symptom descriptions or text.
 export function collectTrial(data: Journey) {
   const study = data.study
@@ -31,27 +62,7 @@ export function collectTrial(data: Journey) {
       )
     for (const e of entries) {
       const { snapshot: s, trial: t } = e
-      if (
-        !t ||
-        t.invalid ||
-        e.demo ||
-        e.pain?.source === '模拟手表' ||
-        !['缩短', '换方式', '没去'].includes(e.outcome) ||
-        !s?.first ||
-        s.version !== 'personal-v1' ||
-        !s.features ||
-        !(
-          Date.parse(study.startedAt) <= Date.parse(e.createdAt) &&
-          Date.parse(e.createdAt) <= Date.parse(s.at) &&
-          Date.parse(s.at) <= Date.parse(t.at) &&
-          Date.parse(t.at) <= Date.parse(e.updatedAt)
-        ) ||
-        targets.some(
-          (r) =>
-            t.yes.includes(r) !== e.reasons.includes(r) ||
-            t.no.includes(r) !== (e.denied ?? []).includes(r),
-        )
-      ) {
+      if (!independentTrial(e, study) || !t || !s?.features) {
         excluded++
         continue
       }

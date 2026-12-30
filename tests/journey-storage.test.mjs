@@ -136,6 +136,58 @@ test('v0.8 顾虑影响追问独立于正式标签，备份恢复同时保留原
   assert.throws(() => read({ snapshot: { ...analyzed.snapshot, policy: 'precision-v2' } }))
 })
 
+test('v0.9 按手记保留学习排除标记和对照，试用恢复默认暂停，旧备份不可携带新字段', () => {
+  const latest = {
+    ...enrolled,
+    skipLearning: true,
+    answers: { impact: '有顾虑但没影响' },
+    snapshot: { ...enrolled.snapshot, policy: 'adaptive-v3', reference: ['时间冲突', '担心再痛'] },
+  }
+  const regular = {
+    ...episode,
+    id: crypto.randomUUID(),
+    outcome: '照常',
+    skipLearning: true,
+    reasons: [],
+    snapshot: undefined,
+  }
+  const full = profile({ ...journal, study, episodes: [latest, regular] })
+  const restore = (version, entries) =>
+    parseBackup(
+      JSON.stringify({
+        ...full,
+        mode: 'personal',
+        version,
+        journey: { ...full.journey, episodes: entries },
+      }),
+    )
+  const restored = restore(9, [latest, regular])
+  assert.deepEqual(restored.journey.episodes[0], latest)
+  assert.equal(restored.journey.episodes[1].skipLearning, true)
+  assert.equal(restored.journey.study.paused, true)
+  for (const version of [undefined, 6, 7, 8]) {
+    assert.throws(() => restore(version, [regular]), /旧版备份/)
+    assert.throws(() => restore(version, [{ ...latest, skipLearning: undefined }]), /旧版备份/)
+  }
+  const empty = { ...latest, snapshot: { ...latest.snapshot, reference: [] } }
+  assert.deepEqual(restore(9, [empty]).journey.episodes[0], empty)
+  for (const skipLearning of [null, false, 'true', 1])
+    assert.throws(() => restore(9, [{ ...regular, skipLearning }]), /标记/)
+  for (const patch of [
+    { policy: 'precision-v2' },
+    { policy: undefined },
+    { features: Array(19).fill(0) },
+    { reference: undefined },
+    { reference: ['时间冲突', '时间冲突'] },
+    { reference: ['其他'] },
+    { reference: ['未知'] },
+    { reference: '时间冲突' },
+    { hints: ['其他'] },
+  ])
+    assert.throws(() => restore(9, [{ ...latest, snapshot: { ...latest.snapshot, ...patch } }]))
+  assert.throws(() => restore(9, [{ ...episode, snapshot: { ...episode.snapshot, reference: [] } }]))
+})
+
 test('试用反馈随个人档案保存，恢复备份默认暂停，退出仅清除试用及答卷', () => {
   const full = profile({ ...journal, study, episodes: [enrolled] })
   const from = (version) => parseBackup(JSON.stringify({ ...full, mode: 'personal', version }))
@@ -354,7 +406,7 @@ test('旧库升级保留日记录与版本，同日活动按账户独立、顺�
   // Reproduce the exact v1 layout on this test's private, disposable fixture.
   db.exec('DROP TABLE journey_episodes; PRAGMA user_version = 1;')
   store = openStore(path)
-  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 4)
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 5)
   assert.deepEqual(store.read('a').profile, old)
   const first = { ...episode, id: crypto.randomUUID(), start: '10:00', note: '同日第二条' }
   const full = { ...old, journey: { ...journal, episodes: [episode, first] } }
@@ -367,11 +419,11 @@ test('旧库升级保留日记录与版本，同日活动按账户独立、顺�
   const reversed = { ...full, journey: { ...journal, episodes: [first, episode] } }
   assert.equal(save('a', 2, reversed), true)
   assert.equal(save('a', 2, old), false)
-  for (const version of [2, 3]) {
+  for (const version of [2, 3, 4]) {
     store.close()
     db.exec('PRAGMA user_version = ' + version)
     store = openStore(path)
-    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 4)
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 5)
     assert.deepEqual(store.read('a').profile, reversed)
     assert.deepEqual(store.read('b').profile, profile(journal))
   }
@@ -388,4 +440,7 @@ test('旧库升级保留日记录与版本，同日活动按账户独立、顺�
   assert.equal(count('b'), 1)
   store.remove('b')
   assert.equal(count('b'), 0)
+  db.exec('PRAGMA user_version = 6;')
+  assert.throws(() => openStore(path), /更高版本/)
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 6)
 })

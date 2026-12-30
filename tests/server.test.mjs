@@ -47,12 +47,18 @@ const sample = {
   recorded: '2024-03-01T02:00:00.000Z',
 }
 
-test('v0.8 会话与 v0.4–v0.7 分离，旧标签页重新登录后也不能误删试用、顾虑影响追问或候选策略', async (t) => {
-  const { api } = await start(t)
+test('v0.9 会话与 v0.4–v0.8 分离，旧标签页不能误删试用、学习排除标记或同场对照', async (t) => {
+  const { api, restart } = await start(t)
   const a = await api('register', first)
-  assert.match(a.cookie, /^zhitong_v8_session=/)
-  const legacy = ['zhiwei_session=', 'zhitong_session=', 'zhitong_v6_session=', 'zhitong_v7_session=']
-    .map((key) => a.cookie.replace('zhitong_v8_session=', key))
+  assert.match(a.cookie, /^zhitong_v9_session=/)
+  const legacy = [
+    'zhiwei_session=',
+    'zhitong_session=',
+    'zhitong_v6_session=',
+    'zhitong_v7_session=',
+    'zhitong_v8_session=',
+  ]
+    .map((key) => a.cookie.replace('zhitong_v9_session=', key))
     .join('; ')
   assert.deepEqual((await api('session', undefined, legacy)).data, { user: null })
   const saved = {
@@ -76,12 +82,14 @@ test('v0.8 会话与 v0.4–v0.7 分离，旧标签页重新登录后也不能�
           denied: ['当时不适'],
           primary: '时间冲突',
           answers: { impact: '有顾虑但没影响' },
+          skipLearning: true,
           note: '',
           createdAt: sample.recorded,
           updatedAt: sample.recorded,
           snapshot: {
             version: 'personal-v1',
-            policy: 'precision-v2',
+            policy: 'adaptive-v3',
+            reference: ['时间冲突', '担心再痛'],
             features: [1, 0, 0, 1, 1, 0, 50 / 120, ...Array(13).fill(0)],
             first: true,
             learned: [],
@@ -94,8 +102,9 @@ test('v0.8 会话与 v0.4–v0.7 分离，旧标签页重新登录后也不能�
     },
   }
   const userId = a.data.user.id
-  const write = { userId, revision: 0, clientVersion: 8, profile: saved }
+  const write = { userId, revision: 0, clientVersion: 9, profile: saved }
   assert.equal((await api('profile', write, a.cookie)).status, 200)
+  await restart()
   const reopened = await api('login', first, legacy)
   const both = legacy + '; ' + reopened.cookie
   assert.deepEqual(reopened.data.profile, saved)
@@ -104,6 +113,11 @@ test('v0.8 会话与 v0.4–v0.7 分离，旧标签页重新登录后也不能�
   assert.equal(refused.status, 409)
   assert.match(refused.data.error, /版本过旧/)
   const old = structuredClone(saved)
+  delete old.journey.episodes[0].skipLearning
+  delete old.journey.episodes[0].snapshot.reference
+  old.journey.episodes[0].snapshot.policy = 'precision-v2'
+  const v8 = { ...stripped, profile: old, clientVersion: 8 }
+  assert.equal((await api('profile', v8, both)).status, 409)
   delete old.journey.episodes[0].snapshot.policy
   delete old.journey.episodes[0].answers.impact
   const v7 = { ...stripped, profile: old, clientVersion: 7 }
@@ -121,7 +135,7 @@ test('v0.8 会话与 v0.4–v0.7 分离，旧标签页重新登录后也不能�
   assert.deepEqual((await api('session', undefined, both)).data, reopened.data)
   // The same request from an aware client represents a confirmed reset or
   // restoration of a v0.4 backup. It must still obey the revision check.
-  const reset = { ...stripped, clientVersion: 8 }
+  const reset = { ...stripped, clientVersion: 9 }
   assert.equal((await api('profile', { ...reset, revision: 0 }, both)).status, 409)
   assert.equal((await api('profile', reset, both)).status, 200)
   assert.deepEqual((await api('session', undefined, both)).data.profile, a.data.profile)

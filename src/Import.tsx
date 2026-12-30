@@ -112,7 +112,7 @@ export default function ImportData({ profile, close, save }: Props) {
         {!file && (
           <>
             <p className="hint">
-              用 CSV 补充身体记录，或用 v0.1 至 v0.8 的个人 JSON 备份恢复完整档案。确认前不会写入数据。
+              用 CSV 补充身体记录，或用 v0.1 至 v0.9 的个人 JSON 备份恢复完整档案。确认前不会写入数据。
             </p>
             <button className="importSelect" onClick={() => input.current?.click()} disabled={reading}>
               <FileUp size={28} />
@@ -275,6 +275,11 @@ export default function ImportData({ profile, close, save }: Props) {
                     <td>{feedbackCount(backup)}</td>
                   </tr>
                   <tr>
+                    <td>不参与学习的手记</td>
+                    <td>{profile.journey?.episodes.filter((e) => e.skipLearning).length ?? 0}</td>
+                    <td>{backup.journey?.episodes.filter((e) => e.skipLearning).length ?? 0}</td>
+                  </tr>
+                  <tr>
                     <td>试用答卷（含跳过或作废）</td>
                     <td>{profile.journey?.episodes.filter((e) => e.trial).length ?? 0}</td>
                     <td>{backup.journey?.episodes.filter((e) => e.trial).length ?? 0}</td>
@@ -310,7 +315,7 @@ export default function ImportData({ profile, close, save }: Props) {
               </table>
             </div>
             <p className="hint">
-              恢复会替换当前档案、所有记录和偏好。备份中没有的内容会清除，包括活动手记、试用设置与答卷、原因反馈与分析快照、兴趣、康复安排、跟踪与提醒。登录账号和密码保持不变。
+              恢复会替换当前档案、所有记录和偏好。备份中没有的内容会清除，包括活动手记、学习排除标记、试用设置与答卷、原因反馈与分析快照、兴趣、康复安排、跟踪与提醒。登录账号和密码保持不变。
               {backup.journey?.study && '备份中的试用会恢复为暂停状态，需本人主动继续才能再采集。'}
             </p>
             <label className="importConfirm">

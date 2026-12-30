@@ -3,7 +3,7 @@ import { ChevronRight, ChevronLeft, Watch, CircleHelp } from 'lucide-react'
 import { Dialog } from '../Dialog'
 import { now } from '../model'
 import { outcomes, wishes, type Episode, type Journey, type Outcome } from './types'
-import { freeze } from './attribution'
+import { freeze, samePlan } from './attribution'
 import { AnswerPanel } from './AnswerPanel'
 import { reviseDraft, TrialCapture } from './TrialCapture'
 
@@ -81,13 +81,12 @@ export function Editor({ item, data, close, submit, today, personalize, demo }: 
       return warn('活动尚未开始，请选择“待参加”或更正时间。')
     const base = { ...draft, activity }
     if (step === 1 && known(o)) {
-      // Turning off suggestions stops new predictions. An existing independent
-      // response still needs its original snapshot when only a note is edited.
+      // Pausing suggestions must not destroy an existing prediction on a note edit.
       const snapshot =
         personalize && changed(o)
           ? freeze(base, data.episodes, now(), priorDraft.current)
-          : base.trial && !base.trial.invalid
-            ? base.snapshot
+          : previous && samePlan(previous, base)
+            ? previous.snapshot
             : undefined
       if (snapshot) priorDraft.current = { ...base, snapshot }
       patch({ ...base, snapshot })
@@ -95,6 +94,7 @@ export function Editor({ item, data, close, submit, today, personalize, demo }: 
         study &&
         snapshot?.first &&
         !seenFeedback.current &&
+        !base.skipLearning &&
         !base.trial &&
         (!previous || previous.outcome === '待参加') &&
         Date.parse(base.createdAt) >= Date.parse(study.startedAt)
@@ -437,7 +437,17 @@ export function Editor({ item, data, close, submit, today, personalize, demo }: 
             <small>单次意愿只作为反馈，不会自动改写长期兴趣。</small>
           </>
         )}
-        {draft.trial && (
+        {step === 2 && personalize && changed(o) && (
+          <label className="jt-check">
+            <input
+              type="checkbox"
+              checked={!!draft.skipLearning}
+              onChange={(e) => patch({ skipLearning: e.target.checked ? true : undefined })}
+            />
+            仅留作手记，不用于后续原因学习和试用导出
+          </label>
+        )}
+        {draft.trial && !draft.skipLearning && (
           <small role="status">
             {draft.trial.invalid
               ? '计划或原因已更正，本次独立反馈已排除，手记仍可保存。'

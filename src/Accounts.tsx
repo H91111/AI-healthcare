@@ -241,9 +241,9 @@ export function AccountDialog({
 }
 export function backup(profile: Profile) {
   const link = document.createElement('a')
-  const file = JSON.stringify({ ...profile, mode: 'personal', version: 8, exportedAt: now() })
+  const file = JSON.stringify({ ...profile, mode: 'personal', version: 9, exportedAt: now() })
   link.href = URL.createObjectURL(new Blob([file], { type: 'application/json' }))
-  link.download = '知痛拾趣-v0.8-个人备份-' + dateKey() + '.json'
+  link.download = '知痛拾趣-v0.9-个人备份-' + dateKey() + '.json'
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 1500)
 }
@@ -255,7 +255,9 @@ export function BackupDialog({ profile, close }: { profile: Profile; close: () =
         <FileJson />
         <span>
           <b>完整备份 · JSON</b>
-          <small>包含健康档案、活动手记、原因反馈与快照、试用设置与答卷、兴趣、康复安排及跟踪复测。请勿用作团队训练文件。</small>
+          <small>
+            包含健康档案、活动手记、学习排除标记、原因反馈与对照快照、试用设置与答卷、兴趣、康复安排及跟踪复测。请勿用作团队训练文件。
+          </small>
         </span>
         <ChevronRight />
       </button>

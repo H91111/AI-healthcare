@@ -9,10 +9,12 @@ import {
   FlaskConical,
   CalendarRange,
   History,
+  RefreshCcw,
   Check,
   Info,
 } from 'lucide-react'
 import { stamp } from '../model'
+import { Learning } from './Learning'
 import type { Episode, Journey, Reason } from './types'
 import { reasons } from './types'
 import {
@@ -61,8 +63,13 @@ export function SnapshotCard({ row: e }: { row: Episode }) {
         <p key={i}>{s}</p>
       ))}
       <small>
-        {stamp(snap.at)} · {snap.policy === 'precision-v2' ? 'v0.8 分组验证' : '旧版线索'} ·{' '}
-        {snap.first === false ? '编辑后复盘' : '历史快照'}
+        {stamp(snap.at)} ·{' '}
+        {snap.policy === 'adaptive-v3'
+          ? 'v0.9 持续学习'
+          : snap.policy === 'precision-v2'
+            ? 'v0.8 分组验证'
+            : '旧版线索'}{' '}
+        · {snap.first === false ? '编辑后复盘' : '历史快照'}
         。候选不计入就诊摘要。
       </small>
     </details>
@@ -329,8 +336,8 @@ function Sandbox({ today }: { today: string }) {
             <details className="ra-details">
               <summary>查看模型计算</summary>
               <small>
-                除担心再痛外，个人排序分达到 {CANDIDATE_CUTOFF}{' '}
-                会追加候选，保留原有规则。分数不代表真实概率。
+                以下为 v0.8 对照。顾虑按组验证，其他项以 {CANDIDATE_CUTOFF} 为追加阈值。v0.9
+                再结合近期反馈调整。分数不代表真实概率。
               </small>
               {reasons.map((r) => {
                 const v = session.model?.labels[r]
@@ -353,6 +360,7 @@ function Sandbox({ today }: { today: string }) {
                 )
               })}
               {session.model.worry && <p>{worryExplanation(session.model.worry)}</p>}
+              <p>v0.9 更新后　{hints.join('、') || '未提示'}</p>
             </details>
           )}
         </div>
@@ -384,15 +392,22 @@ type Props = {
   personalize: boolean
   edit: (e: Episode) => void
   open: (e: Episode) => void
+  save: (j: Journey, msg: string) => Promise<boolean>
   settings: () => void
 }
-export function Reasons({ data, today, demo, personalize, edit, open, settings }: Props) {
+export function Reasons({ data, today, demo, personalize, edit, open, settings, save }: Props) {
   const journal = data.episodes.filter((e) => !!e.demo === demo && e.day <= today)
   const initial = journal.find((e) => '#reasons/' + encodeURIComponent(e.id) === location.hash)
   const [id, setId] = useState(initial?.id)
   const [activity, filter] = useState(initial?.activity || '')
   const [days, period] = useState(initial ? 0 : 30)
-  const [lab, setLab] = useState(false)
+  const [panel, show] = useState(location.hash === '#reasons/learning' ? 'learn' : 'review')
+  const lab = panel === 'lab',
+    learn = panel === 'learn'
+  function switchPanel(next: string) {
+    show(next)
+    window.history.replaceState(null, '', next === 'learn' ? '#reasons/learning' : '#reasons')
+  }
   const [factor, pick] = useState('')
   const [limit, setLimit] = useState(6)
   const all = journal.filter((e) => !activity || e.activity === activity)
@@ -417,16 +432,20 @@ export function Reasons({ data, today, demo, personalize, edit, open, settings }
     <div className="ra-root">
       <div className="ra-bar">
         <div className="ra-mode">
-          <button aria-pressed={!lab} onClick={() => setLab(false)}>
+          <button aria-pressed={!lab && !learn} onClick={() => switchPanel('review')}>
             <History />
             我的回顾
           </button>
-          <button aria-pressed={lab} onClick={() => setLab(true)}>
+          <button aria-pressed={learn} onClick={() => switchPanel('learn')}>
+            <RefreshCcw />
+            持续学习
+          </button>
+          <button aria-pressed={lab} onClick={() => switchPanel('lab')}>
             <FlaskConical />
             模拟推演
           </button>
         </div>
-        {!lab && (
+        {!lab && !learn && (
           <div className="ra-selects">
             <select
               aria-label="分析活动"
@@ -460,7 +479,9 @@ export function Reasons({ data, today, demo, personalize, edit, open, settings }
           </div>
         )}
       </div>
-      {lab ? (
+      {learn ? (
+        <Learning {...{ data, edit, save, demo, personalize, settings, today }} />
+      ) : lab ? (
         <Sandbox today={today} />
       ) : (
         <>
@@ -652,7 +673,7 @@ export function Reasons({ data, today, demo, personalize, edit, open, settings }
                   <summary>个人模型和本次回顾的核对结果</summary>
                   <p>
                     每个原因独立学习。至少 {MIN_LABELS} 次有效回答，有影响、没影响各至少 {MIN_PER_CLASS}{' '}
-                    次才训练。担心再痛还要用较新的个人记录验证，过去有过不适不会直接触发。留空和“说不清”都不作为否定。
+                    次才学习新的正向提示。连续排除也能减少误报。过去有过不适不会直接触发担心再痛。未回答的因素不计为否定。
                   </p>
                   <p>
                     筛选范围内有 {agreement.n} 条新版首次快照。候选中得到明确答复的有 {answered}{' '}

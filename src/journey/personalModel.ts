@@ -1,5 +1,6 @@
 import { reasons, type Episode, type Reason } from './types.ts'
 import { personalWorry, type WorryDecision } from './worry.ts'
+import { eligible } from './adaptive.ts'
 
 // v1 is frozen. Any change to the meaning or order of features needs another version.
 export const MODEL_VERSION = 'personal-v1'
@@ -18,12 +19,12 @@ const changed = (e: Episode) => ['缩短', '换方式', '没去'].includes(e.out
 
 // The caller passes exactly one account's current profile. There is no shared
 // model or cache across profiles. Future corrections must not inform the past.
-function history(item: Episode, rows: Episode[], at: string) {
+export function history(item: Episode, rows: Episode[], at: string) {
   const cutoff = Math.min(startOf(item), Date.parse(at))
   const seen = new Set<string>()
   return rows
     .filter((r) => {
-      if (r.id === item.id || r.demo !== item.demo || seen.has(r.id)) return false
+      if (r.skipLearning || r.id === item.id || r.demo !== item.demo || seen.has(r.id)) return false
       if (!changed(r) && r.outcome !== '照常') return false
       if (!(
         startOf(r) < cutoff &&
@@ -124,17 +125,7 @@ export function personalModel(item: Episode, episodes: Episode[], at: string): P
   const features = featuresOf(item, prior, at)
   const labels: PersonalResult['labels'] = {}
   if (!changed(item) || !features.every(Number.isFinite)) return { features, labels }
-  const ready = prior.filter((e) => {
-    const s = e.snapshot
-    return (
-      changed(e) &&
-      s?.first === true &&
-      s.version === MODEL_VERSION &&
-      Date.parse(e.createdAt) <= Date.parse(s.at) &&
-      s.features?.length === features.length &&
-      s.features.every((v) => Number.isFinite(v) && Math.abs(v) <= 1)
-    )
-  })
+  const ready = prior.filter(eligible)
   for (const reason of reasons) {
     if (reason === '其他') continue // no coherent phenomenon to predict
     const examples: Example[] = []

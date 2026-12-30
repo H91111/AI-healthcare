@@ -7,7 +7,7 @@ export function openStore(path) {
   const db = new DatabaseSync(path)
   db.exec('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 3000; PRAGMA secure_delete = ON;')
   const version = db.prepare('PRAGMA user_version').get().user_version
-  if (version > 4) {
+  if (version > 5) {
     db.close()
     throw new Error('数据库由更高版本的知微守护创建，请使用对应版本启动。')
   }
@@ -62,9 +62,9 @@ export function openStore(path) {
       COMMIT;
     `)
   }
-  // v3 (study) and v4 (impact answer and policy) only changed JSON fields.
+  // v3 (study), v4 (impact) and v5 (opt-out and paired predictions) add JSON fields.
   // Older services must not open these files and silently strip those fields.
-  if (version < 4) db.exec('PRAGMA user_version = 4;')
+  if (version < 5) db.exec('PRAGMA user_version = 5;')
   const stmt = (sql) => db.prepare(sql)
   const lookup = stmt('SELECT id, username, salt, password_hash FROM users WHERE username = ?')
   const account = stmt('SELECT id, username, salt, password_hash FROM users WHERE id = ?')

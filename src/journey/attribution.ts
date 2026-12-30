@@ -1,6 +1,7 @@
 import { reasons, type Episode, type Reason } from './types.ts'
 import { readNote } from './language.ts'
-import { personalModel, CANDIDATE_CUTOFF } from './personalModel.ts'
+import { personalModel, CANDIDATE_CUTOFF, history as priorRows } from './personalModel.ts'
+import { updateHints, explainChange, ADAPTIVE } from './adaptive.ts'
 import { predict, summarize } from './logic.ts'
 import { worryExplanation } from './worry.ts'
 
@@ -8,7 +9,7 @@ type Snapshot = NonNullable<Episode['snapshot']>
 export const isChange = (e: Episode) =>
   e.outcome === '缩短' || e.outcome === '没去' || e.outcome === '换方式'
 const moment = (e: Episode) => Date.parse(e.day + 'T' + e.start)
-const samePlan = (a: Episode, b: Episode) =>
+export const samePlan = (a: Episode, b: Episode) =>
   a.activity === b.activity &&
   a.day === b.day &&
   a.start === b.start &&
@@ -40,6 +41,7 @@ export function freeze(
   const cutoff = before - 28 * 86400000
   const past = history.filter(
     (x) =>
+      !x.skipLearning &&
       x.id !== e.id &&
       !!x.demo === !!e.demo &&
       moment(x) >= cutoff &&
@@ -75,12 +77,28 @@ export function freeze(
   if (Date.parse(e.createdAt) > moment(e)) evidence.push('这次计划为事后补录，原意愿和日程来自回忆。')
   if (!first) evidence.push('本次为编辑后复盘，不计入首次预测。')
   // No probabilities shown as clinical certainty. Rules remain available for rare labels.
-  const hints = reasons.filter((r) =>
+  const reference = reasons.filter((r) =>
     r === '担心再痛'
       ? model.worry?.suggest
       : context.hints.includes(r) || (model.labels[r]?.score ?? 0) >= CANDIDATE_CUTOFF,
   )
-  const ranked = learned.filter((r) => r !== '担心再痛')
+  const { hints, details } = updateHints(
+    priorRows(input, history, at),
+    input.activity,
+    model.features,
+    reference,
+  )
+  const changes = details.filter((d) => d.initial !== d.suggest)
+  for (const d of changes) {
+    if (!learned.includes(d.reason)) learned.push(d.reason)
+  }
+  if (changes.some((d) => d.reason === '担心再痛') && model.worry) {
+    const old = evidence.indexOf(worryExplanation(model.worry))
+    if (old >= 0) evidence.splice(old, 1)
+  }
+  if (changes.some((d) => d.reason === '时间冲突' && !d.suggest && e.conflict)) evidence.shift()
+  evidence.unshift(...changes.map(explainChange))
+  const ranked = learned.filter((r) => r !== '担心再痛' && model.labels[r])
   if (ranked.length) {
     const reason = ranked.sort((a, b) => model.labels[b]!.score - model.labels[a]!.score)[0]
     const { positive, negative } = model.labels[reason]!
@@ -91,7 +109,8 @@ export function freeze(
   return {
     at,
     version: 'personal-v1',
-    policy: 'precision-v2',
+    policy: ADAPTIVE,
+    reference,
     features: model.features,
     learned,
     first,
@@ -155,7 +174,7 @@ export function review(e: Episode) {
     if (
       known.includes(reason) &&
       (reason !== '担心再痛' ||
-        (e.snapshot?.policy === 'precision-v2' &&
+        ((e.snapshot?.policy === 'precision-v2' || e.snapshot?.policy === ADAPTIVE) &&
           !blocked(e, reason) &&
           !text.against[reason] &&
           !e.denied?.includes(reason)))
@@ -181,7 +200,8 @@ export function review(e: Episode) {
       if (answers.worry === '没有') against.push('本人表示当时没有顾虑')
     }
     if (reason === '时间冲突') {
-      if (e.conflict) support.push('日程有重叠')
+      if (e.conflict && (e.snapshot?.policy !== ADAPTIVE || known.includes(reason)))
+        support.push('日程有重叠')
       if (answers.free === '不能') support.push('即使身体允许也没有时间')
       if (answers.free === '能') against.push('本人表示当时能腾出时间')
     }

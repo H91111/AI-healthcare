@@ -280,7 +280,11 @@ function readStudy(input: unknown, now: string): NonNullable<Journey['study']> {
   return { id: row.id.toLowerCase(), startedAt, paused: boolean(row.paused) }
 }
 
-function readTrial(input: unknown, entry: Episode, study: Journey['study']): NonNullable<Episode['trial']> {
+function readTrial(
+  input: unknown,
+  entry: Episode,
+  study: Journey['study'],
+): NonNullable<Episode['trial']> {
   const row = obj(input, '试用反馈')
   requireThat(!row.demo, '不能导入演示反馈')
   requireThat(study && row.studyId === study.id, '试用反馈与当前试用编号不符')
@@ -317,12 +321,16 @@ function readTrial(input: unknown, entry: Episode, study: Journey['study']): Non
     +(entry.intent === '不想参加'),
     Math.min(entry.minutes, 120) / 120,
   ]
-  requireThat(plan.every((v, i) => v === x[i]), '试用计划与冻结快照不符，请将更正记录标记为作废')
+  requireThat(
+    plan.every((v, i) => v === x[i]),
+    '试用计划与冻结快照不符，请将更正记录标记为作废',
+  )
   requireThat(
     reasons.every(
       (r) =>
         r === '其他' ||
-        (yes.includes(r) === entry.reasons.includes(r) && no.includes(r) === !!entry.denied?.includes(r)),
+        (yes.includes(r) === entry.reasons.includes(r) &&
+          no.includes(r) === !!entry.denied?.includes(r)),
     ),
     '试用答案与最终标签不符，请将更正记录标记为作废',
   )
@@ -408,6 +416,7 @@ function readAttribution(row: Record<string, unknown>, entry: Episode) {
   if (version === 'rules-v1') {
     requireThat(
       snap.policy === undefined &&
+        snap.reference === undefined &&
         snap.features === undefined &&
         snap.learned === undefined &&
         snap.first === undefined &&
@@ -422,12 +431,21 @@ function readAttribution(row: Record<string, unknown>, entry: Episode) {
   requireThat(features.length, '分析特征不能为空')
   entry.snapshot.features = features.map((v) => range(v, '分析特征值', -10, 10))
   if (snap.policy !== undefined) {
-    entry.snapshot.policy = oneOf(snap.policy, ['precision-v2'] as const, '候选策略')
+    entry.snapshot.policy = oneOf(snap.policy, ['precision-v2', 'adaptive-v3'] as const, '候选策略')
     requireThat(
       entry.snapshot.features.length === 20 && entry.snapshot.features.every((v) => Math.abs(v) <= 1),
       '新版候选策略需 20 项有效分析特征',
     )
   }
+  if (entry.snapshot.policy === 'adaptive-v3') {
+    requireThat(snap.reference !== undefined, '持续学习快照缺少同场对照')
+    const reference = reasonList(snap.reference)
+    requireThat(
+      !reference.includes('其他') && !entry.snapshot.hints.includes('其他'),
+      '持续学习仅支持六项指定因素',
+    )
+    entry.snapshot.reference = reference
+  } else requireThat(snap.reference === undefined, '旧版候选策略不能包含同场对照')
   if (snap.learned !== undefined) entry.snapshot.learned = reasonList(snap.learned)
   if (snap.first !== undefined) {
     requireThat(typeof snap.first === 'boolean', '初次分析标记无效')
@@ -524,6 +542,10 @@ function readJourney(input: unknown): Journey {
     }
     if (row.joy !== undefined) entry.joy = range(row.joy, '乐趣评分', 1, 5, true)
     if (row.again !== undefined) entry.again = oneOf(row.again, wishes, '后续意愿')
+    if (row.skipLearning !== undefined) {
+      requireThat(row.skipLearning === true, '不参与学习标记无效')
+      entry.skipLearning = true
+    }
     readAttribution(row, entry)
     if (row.trial !== undefined) entry.trial = readTrial(row.trial, entry, study)
     return entry
